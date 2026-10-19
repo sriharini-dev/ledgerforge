@@ -1,0 +1,8 @@
+# LedgerForge — Required Libraries
+# Run: pip install -r requirements.txt
+
+fastapi==0.115.0        # Web framework — API build panna
+uvicorn==0.30.6         # ASGI server — FastAPI run panna
+httpx==0.27.2           # HTTP client — testing-ku use pannrom
+pytest==8.3.3           # Testing framework — tests run panna
+python-dotenv==1.0.1    # .env file read panna
