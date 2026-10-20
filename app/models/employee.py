@@ -22,13 +22,22 @@ class Employee(Base):
     employment_type: Mapped[str] = mapped_column(String(30), nullable=False)
 
     department_id: Mapped[str] = mapped_column(
-        String(10), ForeignKey("departments.department_id"), nullable=False, index=True
+        String(10),
+        ForeignKey("departments.department_id"),
+        nullable=False,
+        index=True,
     )
     role_id: Mapped[str] = mapped_column(
-        String(10), ForeignKey("roles.role_id"), nullable=False, index=True
+        String(10),
+        ForeignKey("roles.role_id"),
+        nullable=False,
+        index=True,
     )
     manager_id: Mapped[Optional[str]] = mapped_column(
-        String(10), ForeignKey("employees.employee_id"), nullable=True, index=True
+        String(10),
+        ForeignKey("employees.employee_id"),
+        nullable=True,
+        index=True,
     )
 
     work_location: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -45,19 +54,60 @@ class Employee(Base):
     exit_reason: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     created_at: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
 
-    department: Mapped["Department"] = relationship("Department", back_populates="employees")
-    role: Mapped["Role"] = relationship("Role", back_populates="employees")
-    manager: Mapped[Optional["Employee"]] = relationship(
-        "Employee", remote_side=[employee_id], back_populates="direct_reports"
+    assigned_department: Mapped["Department"] = relationship(
+        "Department",
+        back_populates="assigned_employees",
     )
-    direct_reports: Mapped[List["Employee"]] = relationship(
-        "Employee", back_populates="manager"
+    assigned_role: Mapped["Role"] = relationship(
+        "Role",
+        back_populates="assigned_employees",
     )
-    assignments: Mapped[List["EmployeeAssignment"]] = relationship(
+    direct_reporting_manager: Mapped[Optional["Employee"]] = relationship(
+        "Employee",
+        remote_side=[employee_id],
+        back_populates="subordinate_reporting_team",
+    )
+    subordinate_reporting_team: Mapped[List["Employee"]] = relationship(
+        "Employee",
+        back_populates="direct_reporting_manager",
+    )
+    career_assignment_history: Mapped[List["EmployeeAssignment"]] = relationship(
         "EmployeeAssignment",
         foreign_keys="EmployeeAssignment.employee_id",
-        back_populates="employee",
+        back_populates="assigned_employee",
     )
 
+    @property
+    def is_currently_active_employee(self) -> bool:
+        return self.employment_status.lower() == "active" and self.exit_date is None
+
+    @property
+    def has_reporting_manager(self) -> bool:
+        return self.manager_id is not None
+
+    @property
+    def is_permanent_workforce_member(self) -> bool:
+        return self.employment_type.lower() == "permanent"
+
+    @property
+    def is_provident_fund_applicable(self) -> bool:
+        return self.pf_applicable.upper() == "Y"
+
+    @property
+    def is_employee_state_insurance_applicable(self) -> bool:
+        return self.esi_applicable.upper() == "Y"
+
+    @property
+    def has_formal_exit_recorded(self) -> bool:
+        return self.exit_date is not None or self.resignation_date is not None
+
     def __repr__(self) -> str:
-        return f"<Employee(id='{self.employee_id}', name='{self.full_name}')>"
+        return (
+            f"Employee(id={self.employee_id!r}, "
+            f"name={self.full_name!r}, "
+            f"status={self.employment_status!r}, "
+            f"department_id={self.department_id!r})"
+        )
+
+    def __str__(self) -> str:
+        return f"{self.full_name} [{self.employee_id}]"
