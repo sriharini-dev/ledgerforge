@@ -1,9 +1,6 @@
-import os
 import sys
-from datetime import datetime, date
-from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import pandas as pd
 from sqlalchemy import select, func, delete
@@ -14,8 +11,14 @@ if str(PROJECT_ROOT_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT_DIRECTORY))
 
 from app.config import settings
-from app.database import DatabaseSessionFactory, database_engine
+from app.database import DatabaseSessionFactory
 from app.models import Department, Role, Employee, EmployeeAssignment
+from scripts.data_cleaner import (
+    clean_departments_records_with_pandas,
+    clean_roles_records_with_pandas,
+    clean_employees_records_with_pandas,
+    clean_employee_assignments_records_with_pandas,
+)
 
 TABLE_INSERTION_DEPENDENCY_ORDER: List[Any] = [
     Department,
@@ -51,140 +54,36 @@ def resolve_csv_source_directory() -> Path:
     )
 
 
-def sanitize_nullable_field_value(raw_field_value: Any) -> Any:
-    if pd.isna(raw_field_value):
-        return None
-    return raw_field_value
-
-
-def parse_date_string_to_date_object(raw_date_value: Any) -> Optional[date]:
-    if pd.isna(raw_date_value) or raw_date_value is None:
-        return None
-    string_representation = str(raw_date_value).strip()
-    if string_representation in ("", "nan", "None", "NaT"):
-        return None
-    if isinstance(raw_date_value, date) and not isinstance(raw_date_value, datetime):
-        return raw_date_value
-    if isinstance(raw_date_value, datetime):
-        return raw_date_value.date()
-    parsed_timestamp = pd.to_datetime(raw_date_value)
-    return parsed_timestamp.date()
-
-
 def load_departments_from_csv(source_directory_path: Path, database_session: Session) -> int:
-    departments_csv_file_path = source_directory_path / "departments.csv"
-    departments_dataframe = pd.read_csv(departments_csv_file_path)
-
-    departments_to_insert: List[Department] = []
-    for _, department_row in departments_dataframe.iterrows():
-        department_instance = Department(
-            department_id=str(department_row["department_id"]).strip(),
-            department_name=str(department_row["department_name"]).strip(),
-            cost_center=str(department_row["cost_center"]).strip(),
-            description=sanitize_nullable_field_value(department_row.get("description")),
-        )
-        departments_to_insert.append(department_instance)
-
-    database_session.add_all(departments_to_insert)
-    return len(departments_to_insert)
+    raw_dataframe = pd.read_csv(source_directory_path / "departments.csv")
+    cleaned_records = clean_departments_records_with_pandas(raw_dataframe)
+    department_instances = [Department(**record) for record in cleaned_records]
+    database_session.add_all(department_instances)
+    return len(department_instances)
 
 
 def load_roles_from_csv(source_directory_path: Path, database_session: Session) -> int:
-    roles_csv_file_path = source_directory_path / "roles.csv"
-    roles_dataframe = pd.read_csv(roles_csv_file_path)
-
-    roles_to_insert: List[Role] = []
-    for _, role_row in roles_dataframe.iterrows():
-        role_instance = Role(
-            role_id=str(role_row["role_id"]).strip(),
-            department_id=str(role_row["department_id"]).strip(),
-            role_title=str(role_row["role_title"]).strip(),
-            level=int(role_row["level"]),
-            grade=str(role_row["grade"]).strip(),
-            band_min_annual=Decimal(str(role_row["band_min_annual"])),
-            band_mid_annual=Decimal(str(role_row["band_mid_annual"])),
-            band_max_annual=Decimal(str(role_row["band_max_annual"])),
-            overtime_eligible=str(role_row["overtime_eligible"]).strip(),
-            band_year=int(role_row["band_year"]),
-        )
-        roles_to_insert.append(role_instance)
-
-    database_session.add_all(roles_to_insert)
-    return len(roles_to_insert)
+    raw_dataframe = pd.read_csv(source_directory_path / "roles.csv")
+    cleaned_records = clean_roles_records_with_pandas(raw_dataframe)
+    role_instances = [Role(**record) for record in cleaned_records]
+    database_session.add_all(role_instances)
+    return len(role_instances)
 
 
 def load_employees_from_csv(source_directory_path: Path, database_session: Session) -> int:
-    employees_csv_file_path = source_directory_path / "employees.csv"
-    employees_dataframe = pd.read_csv(employees_csv_file_path)
-
-    employees_to_insert: List[Employee] = []
-    for _, employee_row in employees_dataframe.iterrows():
-        manager_id_raw_value = sanitize_nullable_field_value(employee_row.get("manager_id"))
-        sanitized_manager_id = str(manager_id_raw_value).strip() if manager_id_raw_value else None
-
-        prior_experience_raw_value = sanitize_nullable_field_value(employee_row.get("prior_experience_years"))
-        commute_distance_raw_value = sanitize_nullable_field_value(employee_row.get("commute_distance_km"))
-        career_gap_months_raw_value = sanitize_nullable_field_value(employee_row.get("career_gap_months"))
-
-        employee_instance = Employee(
-            employee_id=str(employee_row["employee_id"]).strip(),
-            first_name=str(employee_row["first_name"]).strip(),
-            last_name=str(employee_row["last_name"]).strip(),
-            full_name=str(employee_row["full_name"]).strip(),
-            work_email=str(employee_row["work_email"]).strip(),
-            gender=str(employee_row["gender"]).strip(),
-            date_of_birth=parse_date_string_to_date_object(employee_row["date_of_birth"]),
-            hire_date=parse_date_string_to_date_object(employee_row["hire_date"]),
-            exit_date=parse_date_string_to_date_object(employee_row.get("exit_date")),
-            employment_status=str(employee_row["employment_status"]).strip(),
-            employment_type=str(employee_row["employment_type"]).strip(),
-            department_id=str(employee_row["department_id"]).strip(),
-            role_id=str(employee_row["role_id"]).strip(),
-            manager_id=sanitized_manager_id,
-            work_location=str(employee_row["work_location"]).strip(),
-            work_mode=str(employee_row["work_mode"]).strip(),
-            highest_education=sanitize_nullable_field_value(employee_row.get("highest_education")),
-            prior_experience_years=Decimal(str(prior_experience_raw_value)) if prior_experience_raw_value is not None else None,
-            career_gap_months=int(career_gap_months_raw_value) if career_gap_months_raw_value is not None else None,
-            commute_distance_km=Decimal(str(commute_distance_raw_value)) if commute_distance_raw_value is not None else None,
-            pf_applicable=str(employee_row.get("pf_applicable", "Y")).strip(),
-            esi_applicable=str(employee_row.get("esi_applicable", "N")).strip(),
-            notice_period_days=int(employee_row.get("notice_period_days", 30)),
-            resignation_date=parse_date_string_to_date_object(employee_row.get("resignation_date")),
-            exit_type=sanitize_nullable_field_value(employee_row.get("exit_type")),
-            exit_reason=sanitize_nullable_field_value(employee_row.get("exit_reason")),
-            created_at=parse_date_string_to_date_object(employee_row.get("created_at")),
-        )
-        employees_to_insert.append(employee_instance)
-
-    database_session.add_all(employees_to_insert)
-    return len(employees_to_insert)
+    raw_dataframe = pd.read_csv(source_directory_path / "employees.csv")
+    cleaned_records = clean_employees_records_with_pandas(raw_dataframe)
+    employee_instances = [Employee(**record) for record in cleaned_records]
+    database_session.add_all(employee_instances)
+    return len(employee_instances)
 
 
 def load_employee_assignments_from_csv(source_directory_path: Path, database_session: Session) -> int:
-    assignments_csv_file_path = source_directory_path / "employee_assignments.csv"
-    assignments_dataframe = pd.read_csv(assignments_csv_file_path)
-
-    assignments_to_insert: List[EmployeeAssignment] = []
-    for _, assignment_row in assignments_dataframe.iterrows():
-        manager_id_raw_value = sanitize_nullable_field_value(assignment_row.get("manager_id"))
-        sanitized_manager_id = str(manager_id_raw_value).strip() if manager_id_raw_value else None
-
-        assignment_instance = EmployeeAssignment(
-            assignment_id=str(assignment_row["assignment_id"]).strip(),
-            employee_id=str(assignment_row["employee_id"]).strip(),
-            effective_from=parse_date_string_to_date_object(assignment_row["effective_from"]),
-            effective_to=parse_date_string_to_date_object(assignment_row.get("effective_to")),
-            department_id=str(assignment_row["department_id"]).strip(),
-            role_id=str(assignment_row["role_id"]).strip(),
-            job_level=int(assignment_row["job_level"]),
-            manager_id=sanitized_manager_id,
-            change_reason=str(assignment_row["change_reason"]).strip(),
-        )
-        assignments_to_insert.append(assignment_instance)
-
-    database_session.add_all(assignments_to_insert)
-    return len(assignments_to_insert)
+    raw_dataframe = pd.read_csv(source_directory_path / "employee_assignments.csv")
+    cleaned_records = clean_employee_assignments_records_with_pandas(raw_dataframe)
+    assignment_instances = [EmployeeAssignment(**record) for record in cleaned_records]
+    database_session.add_all(assignment_instances)
+    return len(assignment_instances)
 
 
 def seed_database() -> Dict[str, Dict[str, Any]]:
