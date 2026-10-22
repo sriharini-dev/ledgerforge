@@ -8,8 +8,9 @@ for querying, paginating, searching, and managing company employee profiles.
 """
 
 import math
+from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_database_session
@@ -29,15 +30,17 @@ employees_router = APIRouter(
 
 
 # ------------------------------------------------------------------------------
-# ENDPOINT: GET /employees (Paginated Workforce Directory)
+# ENDPOINT: GET /employees (Paginated Workforce Directory with Search)
 # ------------------------------------------------------------------------------
 @employees_router.get(
     path="",
     response_model=PaginatedEmployeeResponse,
     status_code=status.HTTP_200_OK,
-    summary="Retrieve paginated list of company employees",
+    summary="Retrieve paginated list of company employees with optional keyword search",
     description=(
         "Retrieves a slice of employee directory records using 1-indexed pagination. "
+        "Supports flexible, case-insensitive substring searching across first name, last name, "
+        "full name, and corporate email address. "
         "Strictly enforces corporate data privacy by excluding sensitive personal attributes "
         "such as date_of_birth from general workforce directory responses."
     ),
@@ -56,18 +59,25 @@ def list_employees_paginated(
         le=100,
         description="The maximum number of employee records to display on a single page (between 1 and 100).",
     ),
+    optional_search_query_keyword: Optional[str] = Query(
+        default=None,
+        alias="search",
+        description="Optional case-insensitive text keyword to search across first name, last name, full name, or corporate email.",
+    ),
     active_database_session: Session = Depends(get_database_session),
 ) -> PaginatedEmployeeResponse:
     """
-    Executes an explicit, paginated database query against the SQLite/PostgreSQL employees table.
+    Executes an explicit, paginated, and keyword-searchable database query against the employees table.
 
-    Pagination Algorithm:
-    --------------------
-    1. Count total available employee records matching criteria.
-    2. Compute the total number of pages: ceiling(total_records / records_per_page).
-    3. Calculate the SQL offset (rows to skip): (requested_page_number - 1) * requested_records_per_page.
-    4. Fetch the specific slice ordered stably by employee_id ascending.
-    5. Convert database model instances into Pydantic models that strip out sensitive fields.
+    Search & Pagination Algorithm:
+    ------------------------------
+    1. If a search query keyword is provided, construct a case-insensitive SQL ILIKE condition
+       matching first_name, last_name, full_name, or work_email.
+    2. Count total matching employee records in the database satisfying the search filter.
+    3. Compute the total number of pages: ceiling(total_records / records_per_page).
+    4. Calculate the SQL offset (rows to skip): (requested_page_number - 1) * requested_records_per_page.
+    5. Fetch the specific slice ordered stably by employee_id ascending.
+    6. Convert database model instances into Pydantic models that strip out sensitive fields (date_of_birth).
 
     Parameters:
     -----------
@@ -75,25 +85,53 @@ def list_employees_paginated(
         The page index requested by the client (HTTP parameter: ?page=1).
     requested_records_per_page : int
         The batch size of records per page (HTTP parameter: ?page_size=20).
+    optional_search_query_keyword : Optional[str]
+        Optional text keyword to filter employees by name or email (HTTP parameter: ?search=keyword).
     active_database_session : Session
         Dependency-injected SQLAlchemy database connection session.
 
     Returns:
     --------
     PaginatedEmployeeResponse:
-        JSON response envelope containing items list, total count, current page, page size, and total pages.
+        JSON response envelope containing matching items list, total count, current page, page size, and total pages.
     """
 
     # --------------------------------------------------------------------------
-    # Step 1: Count total matching employee records in the database
+    # Step 1: Build dynamic search filter criteria
+    # --------------------------------------------------------------------------
+    search_filter_clauses = []
+
+    if (
+        optional_search_query_keyword is not None
+        and optional_search_query_keyword.strip() != ""
+    ):
+        sanitized_search_keyword: str = optional_search_query_keyword.strip()
+        search_wildcard_pattern: str = f"%{sanitized_search_keyword}%"
+
+        # Match against first_name, last_name, full_name, or corporate work_email
+        combined_search_condition = or_(
+            Employee.first_name.ilike(search_wildcard_pattern),
+            Employee.last_name.ilike(search_wildcard_pattern),
+            Employee.full_name.ilike(search_wildcard_pattern),
+            Employee.work_email.ilike(search_wildcard_pattern),
+        )
+        search_filter_clauses.append(combined_search_condition)
+
+    # --------------------------------------------------------------------------
+    # Step 2: Count total matching employee records in the database
     # --------------------------------------------------------------------------
     total_employee_records_count_query = select(func.count(Employee.employee_id))
+    if search_filter_clauses:
+        total_employee_records_count_query = (
+            total_employee_records_count_query.where(*search_filter_clauses)
+        )
+
     total_employee_records_count: int = (
         active_database_session.scalar(total_employee_records_count_query) or 0
     )
 
     # --------------------------------------------------------------------------
-    # Step 2: Compute the total number of pages using mathematical ceiling division
+    # Step 3: Compute the total number of pages using mathematical ceiling division
     # --------------------------------------------------------------------------
     if total_employee_records_count > 0:
         calculated_maximum_page_count: int = math.ceil(
@@ -103,7 +141,7 @@ def list_employees_paginated(
         calculated_maximum_page_count = 0
 
     # --------------------------------------------------------------------------
-    # Step 3: Compute the database query offset (number of previous rows to skip)
+    # Step 4: Compute the database query offset (number of previous rows to skip)
     # Example: If page = 2 and page_size = 20, skip = (2 - 1) * 20 = 20 rows.
     # --------------------------------------------------------------------------
     database_query_skip_offset: int = (
@@ -111,21 +149,28 @@ def list_employees_paginated(
     ) * requested_records_per_page
 
     # --------------------------------------------------------------------------
-    # Step 4: Execute the SQL SELECT query with deterministic ascending sort order
+    # Step 5: Execute the SQL SELECT query with search filters and ascending sort
     # --------------------------------------------------------------------------
+    paginated_employee_select_query = select(Employee)
+
+    if search_filter_clauses:
+        paginated_employee_select_query = paginated_employee_select_query.where(
+            *search_filter_clauses
+        )
+
     paginated_employee_select_query = (
-        select(Employee)
-        .order_by(Employee.employee_id.asc())
+        paginated_employee_select_query.order_by(Employee.employee_id.asc())
         .offset(database_query_skip_offset)
         .limit(requested_records_per_page)
     )
+
     database_employee_model_instances = active_database_session.scalars(
         paginated_employee_select_query
     ).all()
 
     # --------------------------------------------------------------------------
-    # Step 5: Serialize database ORM entities into sanitized Pydantic schemas.
-    # Note: EmployeeListItemResponse automatically excludes date_of_birth.
+    # Step 6: Serialize database ORM entities into sanitized Pydantic schemas.
+    # Note: EmployeeListItemResponse strictly excludes date_of_birth.
     # --------------------------------------------------------------------------
     serialized_employee_list_items = [
         EmployeeListItemResponse.model_validate(database_employee_instance)
@@ -133,7 +178,7 @@ def list_employees_paginated(
     ]
 
     # --------------------------------------------------------------------------
-    # Step 6: Construct and return the fully documented pagination response envelope
+    # Step 7: Construct and return the fully documented pagination response envelope
     # --------------------------------------------------------------------------
     return PaginatedEmployeeResponse(
         items=serialized_employee_list_items,
