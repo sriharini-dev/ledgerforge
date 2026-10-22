@@ -86,8 +86,61 @@ def load_employee_assignments_from_csv(source_directory_path: Path, database_ses
     return len(assignment_instances)
 
 
+def execute_atomic_all_or_nothing_seeding_transaction(
+    active_database_session: Session,
+    csv_source_directory_path: Path,
+) -> Dict[str, int]:
+    try:
+        print("[TRANSACTION] Initializing atomic database transaction (All-or-Nothing / ACID)...")
+
+        print("[1/2] Clearing existing tables in reverse dependency order (Children -> Parents)...")
+        for model_class in TABLE_CLEANUP_DEPENDENCY_ORDER:
+            print(f"   [-] Purging table: {model_class.__tablename__}...")
+            active_database_session.execute(delete(model_class))
+
+        print("\n[2/2] Loading tables in forward dependency order (Parents -> Children)...")
+        inserted_departments_count: int = load_departments_from_csv(
+            csv_source_directory_path, active_database_session
+        )
+        print(f"   [+] Loaded {inserted_departments_count} departments")
+
+        inserted_roles_count: int = load_roles_from_csv(
+            csv_source_directory_path, active_database_session
+        )
+        print(f"   [+] Loaded {inserted_roles_count} roles")
+
+        inserted_employees_count: int = load_employees_from_csv(
+            csv_source_directory_path, active_database_session
+        )
+        print(f"   [+] Loaded {inserted_employees_count} employees")
+
+        inserted_assignments_count: int = load_employee_assignments_from_csv(
+            csv_source_directory_path, active_database_session
+        )
+        print(f"   [+] Loaded {inserted_assignments_count} employee assignments")
+
+        print("\n[TRANSACTION] Committing atomic transaction to persistent database...")
+        active_database_session.commit()
+        print("[TRANSACTION] Atomic transaction successfully committed. All tables populated safely.")
+
+        return {
+            "departments": inserted_departments_count,
+            "roles": inserted_roles_count,
+            "employees": inserted_employees_count,
+            "employee_assignments": inserted_assignments_count,
+        }
+
+    except Exception as unhandled_seeding_transaction_error:
+        print("\n[TRANSACTION ERROR] An unhandled exception occurred during database seeding.")
+        print(f"Error Details: {unhandled_seeding_transaction_error}")
+        print("[TRANSACTION ROLLBACK] Reverting all uncommitted changes to preserve database integrity...")
+        active_database_session.rollback()
+        print("[TRANSACTION ROLLBACK] Rollback complete. No corrupt or partially-loaded data was written.")
+        raise unhandled_seeding_transaction_error
+
+
 def seed_database() -> Dict[str, Dict[str, Any]]:
-    csv_source_directory_path = resolve_csv_source_directory()
+    csv_source_directory_path: Path = resolve_csv_source_directory()
     print("=" * 65)
     print("[SEED] LedgerForge - Company Data Seeder (Task 3)")
     print("=" * 65)
@@ -101,26 +154,10 @@ def seed_database() -> Dict[str, Dict[str, Any]]:
     }
 
     with DatabaseSessionFactory() as active_database_session:
-        with active_database_session.begin():
-            print("[1/2] Clearing existing tables in reverse dependency order (Children -> Parents)...")
-            for model_class in TABLE_CLEANUP_DEPENDENCY_ORDER:
-                print(f"   [-] Purging table: {model_class.__tablename__}...")
-                active_database_session.execute(delete(model_class))
-
-            print("\n[2/2] Loading tables in forward dependency order (Parents -> Children)...")
-            inserted_departments_count = load_departments_from_csv(csv_source_directory_path, active_database_session)
-            print(f"   [+] Loaded {inserted_departments_count} departments")
-
-            inserted_roles_count = load_roles_from_csv(csv_source_directory_path, active_database_session)
-            print(f"   [+] Loaded {inserted_roles_count} roles")
-
-            inserted_employees_count = load_employees_from_csv(csv_source_directory_path, active_database_session)
-            print(f"   [+] Loaded {inserted_employees_count} employees")
-
-            inserted_assignments_count = load_employee_assignments_from_csv(csv_source_directory_path, active_database_session)
-            print(f"   [+] Loaded {inserted_assignments_count} employee assignments")
-
-            print("\nCommitting atomic transaction to database...")
+        execute_atomic_all_or_nothing_seeding_transaction(
+            active_database_session=active_database_session,
+            csv_source_directory_path=csv_source_directory_path,
+        )
 
     with DatabaseSessionFactory() as active_database_session:
         actual_database_row_counts: Dict[str, int] = {
@@ -136,15 +173,15 @@ def seed_database() -> Dict[str, Dict[str, Any]]:
     print(f"{'Table Name':<25} | {'CSV Count':<10} | {'DB Count':<10} | {'Status'}")
     print("-" * 65)
 
-    all_table_counts_matched = True
+    all_table_counts_matched: bool = True
     verification_summary_results: Dict[str, Dict[str, Any]] = {}
     for table_name in ["departments", "roles", "employees", "employee_assignments"]:
-        source_count = expected_csv_row_counts[table_name]
-        actual_count = actual_database_row_counts[table_name]
-        is_count_identical = source_count == actual_count
+        source_count: int = expected_csv_row_counts[table_name]
+        actual_count: int = actual_database_row_counts[table_name]
+        is_count_identical: bool = source_count == actual_count
         if not is_count_identical:
             all_table_counts_matched = False
-        verification_status_label = "MATCH [OK]" if is_count_identical else "MISMATCH [FAIL]"
+        verification_status_label: str = "MATCH [OK]" if is_count_identical else "MISMATCH [FAIL]"
         verification_summary_results[table_name] = {
             "source_csv_count": source_count,
             "database_count": actual_count,
