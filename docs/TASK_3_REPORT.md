@@ -2,7 +2,7 @@
 
 **Project:** LedgerForge  
 **Task:** LF-03 — Load the Whole Company with One Safe Command  
-**Branch:** `sriharini/task_3_00`  
+**Branch:** `sriharini/task_3_05`  
 
 ---
 
@@ -39,14 +39,21 @@ python -m scripts.seed
 =================================================================
 Source Data Directory: D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv
 
-[1/2] Clearing tables in reverse dependency order...
-[2/2] Loading tables in dependency order...
+[TRANSACTION] Initializing atomic database transaction (All-or-Nothing / ACID)...
+[1/2] Clearing existing tables in reverse dependency order (Children -> Parents)...
+   [-] Purging table: employee_assignments...
+   [-] Purging table: employees...
+   [-] Purging table: roles...
+   [-] Purging table: departments...
+
+[2/2] Loading tables in forward dependency order (Parents -> Children)...
    [+] Loaded 11 departments
    [+] Loaded 58 roles
    [+] Loaded 745 employees
    [+] Loaded 1606 employee assignments
 
-Committing transaction to database...
+[TRANSACTION] Committing atomic transaction to persistent database...
+[TRANSACTION] Atomic transaction successfully committed. All tables populated safely.
 
 =================================================================
 SEED VERIFICATION TABLE: CSV vs DATABASE
@@ -66,12 +73,19 @@ employee_assignments      | 1606       | 1606       | MATCH [OK]
 
 ## 3. Idempotency Proof (Safe to Run Twice)
 
-The seeder command was executed twice consecutively to verify idempotency (no duplicate rows created):
+The seeder command was executed consecutively twice and asserted via automated pytest test (`tests/test_seed.py`):
 
 ```text
 Run 1: Total employees = 745 | Total assignments = 1,606
 Run 2: Total employees = 745 | Total assignments = 1,606
 Status: Idempotent - Counts do not double or change across multiple runs.
+```
+
+Automated Pytest Output:
+```text
+tests/test_seed.py::test_seeder_populates_exact_target_row_counts PASSED          [ 50%]
+tests/test_seed.py::test_seeder_is_idempotent_when_executed_consecutively PASSED [100%]
+============================== 2 passed in 8.21s ==============================
 ```
 
 ---
@@ -99,13 +113,13 @@ PASS  Nobody is paid after leaving  -  payroll rows after exit_date=0
 ## 5. What Each of the Five Integrity Checks Protects
 
 1. **Check 1: Every journal entry balances (`debits - credits = 0.0`)**
-   * *Protection:* Enforces the foundational double-entry accounting equation ($Assets = Liabilities + Equity$). Prevents unbalanced or corrupted ledger postings.
+   * *Protection:* Enforces the foundational double-entry accounting equation ($Assets = Liabilities + Equity$). Prevents unbalanced or corrupted ledger postings across financial journals.
 2. **Check 2: Payroll equals ledger, every month (`monthly difference = 0.00`)**
-   * *Protection:* Ensures total employer payroll cost recorded in the payroll engine reconciles 1:1 with general ledger accounts 5001–5005. Prevents unrecorded payroll expenses.
+   * *Protection:* Ensures total employer payroll cost recorded in the payroll engine reconciles 1:1 with general ledger accounts 5001–5005. Prevents unrecorded or missing payroll liabilities.
 3. **Check 3: Receivables equal open invoices (`ledger 1100 = open invoice balance`)**
-   * *Protection:* Audits accounts receivable. Guarantees that unpaid/partially paid customer invoices match the ledger balance in account 1100, preventing ghost invoices.
+   * *Protection:* Audits accounts receivable. Guarantees that unpaid/partially paid customer invoices match the ledger balance in account 1100, preventing ghost invoices or revenue discrepancies.
 4. **Check 4: Payroll employees exist (`unknown employee = 0`)**
-   * *Protection:* Verifies that every employee receiving a paycheck is a valid, registered employee in the `employees` table. Prevents phantom employee fraud.
+   * *Protection:* Verifies that every employee receiving a paycheck is an authentic, registered employee in the `employees` table. Prevents phantom employee payroll fraud.
 5. **Check 5: Nobody is paid after leaving (`payroll rows after exit_date = 0`)**
    * *Protection:* Checks employee tenure. Prevents wage payments from being disbursed for periods starting after an employee's recorded `exit_date`.
 
@@ -115,6 +129,6 @@ PASS  Nobody is paid after leaving  -  payroll rows after exit_date=0
 
 - [x] **Counts match the CSVs:** Exactly 11 departments, 58 roles, 745 employees, and 1,606 assignments loaded.
 - [x] **Running the loader twice gives the same result:** Idempotent transactional clearing and loading verified.
-- [x] **A failed load leaves no half-loaded table:** Enclosed in atomic `session.begin()` transaction block.
-- [x] **All five checks explained:** Detailed explanation provided for each integrity check.
+- [x] **A failed load leaves no half-loaded table:** Enclosed in atomic `execute_atomic_all_or_nothing_seeding_transaction()` with automated rollback.
+- [x] **All five checks explained:** Detailed business protection rationale documented for each integrity rule.
 - [x] **5/5 checks passed:** Official validation tool passed with zero failures.
