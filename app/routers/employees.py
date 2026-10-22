@@ -428,3 +428,75 @@ def soft_delete_employee(
     active_database_session.refresh(retrieved_employee_instance)
 
     return EmployeeDetailResponse.model_validate(retrieved_employee_instance)
+
+
+# ------------------------------------------------------------------------------
+# ENDPOINT 6: GET /employees/{employee_id}/team (Manager Reporting Hierarchy)
+# ------------------------------------------------------------------------------
+@employees_router.get(
+    path="/{employee_id}/team",
+    response_model=list[EmployeeListItemResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve direct reports working under a specific manager",
+    description=(
+        "Retrieves the list of direct reports assigned to a manager identified by manager_id. "
+        "Architectural Rule: Excludes offboarded/resigned employees by default (exit_date is NULL) "
+        "because an operational manager's active team only consists of currently working personnel. "
+        "Callers may optionally pass include_inactive=true to view historical team alumni."
+    ),
+)
+def get_manager_direct_reports_team(
+    employee_id: str = Path(
+        ...,
+        description="The unique employee identifier of the manager whose team is being queried.",
+    ),
+    include_inactive_team_members: bool = Query(
+        default=False,
+        alias="include_inactive",
+        description="Whether to include separated, resigned, or inactive former team members.",
+    ),
+    active_database_session: Session = Depends(get_database_session),
+) -> list[EmployeeListItemResponse]:
+    """
+    Queries direct subordinate reporting team members under a designated manager.
+
+    Validation & Privacy:
+    --------------------
+    1. Verifies that the manager actually exists (returns 404 if unknown).
+    2. Filters subordinates by manager_id == employee_id.
+    3. Excludes exited personnel unless explicitly requested.
+    4. Serializes output via EmployeeListItemResponse to safeguard sensitive attributes (DOB).
+    """
+    # 1. Verify manager exists
+    manager_verification_query = select(Employee).where(
+        Employee.employee_id == employee_id
+    )
+    verified_manager_instance: Optional[Employee] = active_database_session.scalar(
+        manager_verification_query
+    )
+
+    if verified_manager_instance is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Manager with identifier '{employee_id}' was not found in the workforce directory.",
+        )
+
+    # 2. Query direct reports
+    team_members_query = select(Employee).where(Employee.manager_id == employee_id)
+
+    # Filter out exited/resigned members unless caller requests historical alumni
+    if not include_inactive_team_members:
+        team_members_query = team_members_query.where(
+            Employee.exit_date.is_(None)
+        )
+
+    team_members_query = team_members_query.order_by(Employee.employee_id.asc())
+    retrieved_subordinate_instances = active_database_session.scalars(
+        team_members_query
+    ).all()
+
+    # 3. Serialize items protecting privacy (no DOB)
+    return [
+        EmployeeListItemResponse.model_validate(subordinate_instance)
+        for subordinate_instance in retrieved_subordinate_instances
+    ]
