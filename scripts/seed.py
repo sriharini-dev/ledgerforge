@@ -29,6 +29,29 @@ from app.config import settings
 from app.database import DatabaseSessionFactory, database_engine
 from app.models import Department, Role, Employee, EmployeeAssignment
 
+# -----------------------------------------------------------------------------
+# TABLE DEPENDENCY & EXECUTION ORDER CONFIGURATION
+# -----------------------------------------------------------------------------
+# Insertion Order: Parents must be loaded before child rows reference them:
+# 1. Department          : Root entity (has no foreign keys)
+# 2. Role                : Requires departments.department_id
+# 3. Employee            : Requires departments.department_id and roles.role_id
+# 4. EmployeeAssignment  : Requires employees, departments, roles, and managers
+TABLE_INSERTION_ORDER = [
+    Department,
+    Role,
+    Employee,
+    EmployeeAssignment,
+]
+
+# Deletion / Cleanup Order: Children must be removed before parents:
+TABLE_CLEANUP_ORDER = [
+    EmployeeAssignment,
+    Employee,
+    Role,
+    Department,
+]
+
 
 def resolve_csv_data_directory() -> Path:
     """Finds the directory containing the official CSV files."""
@@ -197,13 +220,12 @@ def seed_database() -> Dict[str, Dict[str, int]]:
     with DatabaseSessionFactory() as session:
         # Atomic Transaction
         with session.begin():
-            print("[1/2] Clearing tables in reverse dependency order...")
-            session.execute(delete(EmployeeAssignment))
-            session.execute(delete(Employee))
-            session.execute(delete(Role))
-            session.execute(delete(Department))
+            print("[1/2] Clearing tables in reverse dependency order (Children -> Parents)...")
+            for model_class in TABLE_CLEANUP_ORDER:
+                print(f"   [-] Purging {model_class.__tablename__}...")
+                session.execute(delete(model_class))
 
-            print("[2/2] Loading tables in dependency order...")
+            print("\n[2/2] Loading tables in forward dependency order (Parents -> Children)...")
             dept_count = load_departments(data_dir, session)
             print(f"   [+] Loaded {dept_count} departments")
 
