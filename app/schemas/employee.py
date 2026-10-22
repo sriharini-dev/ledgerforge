@@ -1,6 +1,6 @@
 """
 Employee Pydantic validation schemas.
-Provides explicit data validation for incoming employee creation payloads.
+Provides explicit data validation for incoming employee creation and update payloads.
 """
 from datetime import date
 from decimal import Decimal
@@ -127,6 +127,122 @@ class EmployeeCreate(BaseModel):
                 "work_mode": "Hybrid",
                 "employment_status": "Active",
                 "employment_type": "Permanent",
+            }
+        },
+    )
+
+
+class EmployeeUpdate(BaseModel):
+    """
+    Schema for validating incoming HTTP PATCH payloads when partially updating an employee.
+    All fields are completely optional so callers only transmit fields that have actually changed.
+    """
+    first_name: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        max_length=50,
+        description="Updated legal first name",
+    )
+    last_name: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        max_length=50,
+        description="Updated legal last name",
+    )
+    work_email: Optional[EmailStr] = Field(
+        default=None,
+        description="Updated corporate email address",
+    )
+    gender: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        max_length=20,
+        description="Updated gender identity",
+    )
+    date_of_birth: Optional[date] = Field(
+        default=None,
+        description="Updated date of birth",
+    )
+    hire_date: Optional[date] = Field(
+        default=None,
+        description="Updated hiring date",
+    )
+    employment_status: Optional[str] = Field(
+        default=None,
+        max_length=30,
+        description="Updated employment status (e.g., Active, On Leave, Resigned)",
+    )
+    employment_type: Optional[str] = Field(
+        default=None,
+        max_length=30,
+        description="Updated contract type (e.g., Permanent, Contractor)",
+    )
+    department_id: Optional[str] = Field(
+        default=None,
+        max_length=10,
+        description="Updated department identifier",
+    )
+    role_id: Optional[str] = Field(
+        default=None,
+        max_length=10,
+        description="Updated role identifier",
+    )
+    manager_id: Optional[str] = Field(
+        default=None,
+        max_length=10,
+        description="Updated reporting manager employee ID",
+    )
+    work_location: Optional[str] = Field(
+        default=None,
+        max_length=50,
+        description="Updated primary work location",
+    )
+    work_mode: Optional[str] = Field(
+        default=None,
+        max_length=20,
+        description="Updated work arrangement mode",
+    )
+    highest_education: Optional[str] = Field(
+        default=None,
+        max_length=50,
+        description="Updated highest education qualification",
+    )
+    prior_experience_years: Optional[Decimal] = Field(
+        default=None,
+        description="Updated prior experience duration",
+    )
+    career_gap_months: Optional[int] = Field(
+        default=None,
+        description="Updated career gap duration",
+    )
+    commute_distance_km: Optional[Decimal] = Field(
+        default=None,
+        description="Updated commute distance in km",
+    )
+    pf_applicable: Optional[str] = Field(
+        default=None,
+        max_length=1,
+        description="Updated PF applicability flag ('Y' or 'N')",
+    )
+    esi_applicable: Optional[str] = Field(
+        default=None,
+        max_length=1,
+        description="Updated ESI applicability flag ('Y' or 'N')",
+    )
+    notice_period_days: Optional[int] = Field(
+        default=None,
+        description="Updated notice period days",
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "work_email": "rohan.newemail@znova-demo.example",
+                "work_location": "Chennai",
+                "work_mode": "Remote",
+                "department_id": "D02",
+                "role_id": "R005",
             }
         },
     )
