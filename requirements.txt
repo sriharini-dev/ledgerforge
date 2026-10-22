@@ -9,3 +9,4 @@ python-dotenv==1.0.1    # .env file read panna
 sqlalchemy>=2.0.0       # Database ORM & SQL Toolkit
 pydantic-settings>=2.2  # Settings management via environment variables
 alembic>=1.13.0         # Database migrations management
+pandas>=2.0.0           # Data processing and CSV loading
