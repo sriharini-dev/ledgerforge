@@ -11,7 +11,15 @@ if project_root_directory not in sys.path:
 
 from app.config import settings
 from app.database import Base
-from app.models import Department, Role, Employee, EmployeeAssignment
+from app.models import (
+    Department,
+    Role,
+    Employee,
+    EmployeeAssignment,
+    SalaryComponent,
+    SalaryRevision,
+    SalaryStructure,
+)
 
 alembic_config = context.config
 
