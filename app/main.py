@@ -10,23 +10,32 @@ Endpoints:
   GET /employees/{id}/salary/current → Effective-dated salary breakdown
   GET /employees/{id}/salary/history → Chronological salary revision history
   POST /employees/{id}/salary/revise → Execute salary revision
+  GET /employees/{id}/attendance/summary → Monthly attendance and payroll summary
+  POST /leaves/apply  → Submit leave application
+  POST /leaves/{id}/approve → Approve leave application
+  POST /leaves/{id}/reject  → Reject leave application
+  GET /employees/{id}/leave-balance → Current leave balance
 """
 
 from fastapi import FastAPI
 from app.data import DEPARTMENTS
 from app.routers.employees import employees_router
 from app.routers.salary import salary_router
+from app.routers.attendance import attendance_router
+from app.routers.leaves import leaves_router
 
 # FastAPI application initialization
 app = FastAPI(
     title="LedgerForge API",
     version="0.0.1",
-    description="A company organizational & financial management API — departments, roles, employees, and compensation",
+    description="Enterprise Workforce, Compensation, Time & Attendance Management API",
 )
 
 # Register sub-routers
 app.include_router(employees_router)
 app.include_router(salary_router)
+app.include_router(attendance_router)
+app.include_router(leaves_router)
 
 
 @app.get("/health", tags=["System"])
