@@ -1,7 +1,10 @@
 """
 Database Seeding Script for LedgerForge.
-Loads all enterprise workforce and compensation data from CSVs into SQLite/PostgreSQL.
-Includes Task 5 extensions: SalaryComponent, SalaryRevision, SalaryStructure.
+Loads all enterprise workforce, compensation, and time & attendance data from CSVs into SQLite/PostgreSQL.
+
+Phase 1: Departments, Roles, Employees, Assignments.
+Phase 2 (Task 5): Salary Components, Salary Revisions, Salary Structures.
+Phase 2 (Task 6): Holidays, Leave Types, Leave Balances, Leave Requests, and Attendance (Chunked Loader for 150k+ rows).
 """
 
 import sys
@@ -28,6 +31,11 @@ from app.models import (
     SalaryComponent,
     SalaryRevision,
     SalaryStructure,
+    Holiday,
+    LeaveType,
+    LeaveBalance,
+    LeaveRequest,
+    Attendance,
 )
 from scripts.data_cleaner import (
     clean_departments_records_with_pandas,
@@ -36,7 +44,7 @@ from scripts.data_cleaner import (
     clean_employee_assignments_records_with_pandas,
 )
 
-# Insertion order respecting foreign key constraints
+# Insertion order respecting foreign key constraints (Parents -> Children)
 TABLE_INSERTION_DEPENDENCY_ORDER: List[Any] = [
     Department,
     Role,
@@ -45,10 +53,20 @@ TABLE_INSERTION_DEPENDENCY_ORDER: List[Any] = [
     SalaryComponent,
     SalaryRevision,
     SalaryStructure,
+    Holiday,
+    LeaveType,
+    LeaveBalance,
+    LeaveRequest,
+    Attendance,
 ]
 
 # Deletion order (Children -> Parents) to avoid foreign key violations
 TABLE_CLEANUP_DEPENDENCY_ORDER: List[Any] = [
+    Attendance,
+    LeaveRequest,
+    LeaveBalance,
+    LeaveType,
+    Holiday,
     SalaryStructure,
     SalaryRevision,
     SalaryComponent,
@@ -60,7 +78,7 @@ TABLE_CLEANUP_DEPENDENCY_ORDER: List[Any] = [
 
 
 def resolve_csv_source_directory() -> Path:
-    """Finds the primary workforce CSV folder."""
+    """Finds the primary workforce and attendance CSV folder."""
     candidate_directory_paths: List[Path] = [
         Path(settings.data_dir),
         PROJECT_ROOT_DIRECTORY.parent / "Python Developer-20261020T070723Z-1-001" / "Python Developer" / "03_Data" / "csv",
@@ -96,6 +114,18 @@ def resolve_salary_csv_source_directory() -> Path:
     )
 
 
+def parse_optional_date(val: Any) -> Optional[Any]:
+    if val is None or pd.isna(val) or str(val).strip() in ("", "nan", "None"):
+        return None
+    return datetime.strptime(str(val).strip(), "%Y-%m-%d").date()
+
+
+def parse_optional_decimal(val: Any, default: Optional[Decimal] = None) -> Optional[Decimal]:
+    if val is None or pd.isna(val) or str(val).strip() in ("", "nan", "None"):
+        return default
+    return Decimal(str(val).strip())
+
+
 def load_departments_from_csv(source_directory_path: Path, database_session: Session) -> int:
     raw_dataframe = pd.read_csv(source_directory_path / "departments.csv")
     cleaned_records = clean_departments_records_with_pandas(raw_dataframe)
@@ -128,24 +158,11 @@ def load_employee_assignments_from_csv(source_directory_path: Path, database_ses
     return len(assignment_instances)
 
 
-def parse_optional_date(val: Any) -> Optional[Any]:
-    if val is None or pd.isna(val) or str(val).strip() in ("", "nan", "None"):
-        return None
-    return datetime.strptime(str(val).strip(), "%Y-%m-%d").date()
-
-
-def parse_optional_decimal(val: Any, default: Optional[Decimal] = None) -> Optional[Decimal]:
-    if val is None or pd.isna(val) or str(val).strip() in ("", "nan", "None"):
-        return default
-    return Decimal(str(val).strip())
-
-
 def load_salary_components_from_csv(salary_directory_path: Path, database_session: Session) -> int:
     """Loads salary components definitions and converts Y/N flags to booleans."""
     raw_dataframe = pd.read_csv(salary_directory_path / "salary_components.csv")
     raw_dataframe = raw_dataframe.where(pd.notnull(raw_dataframe), None)
 
-    # Convert Y/N to boolean True/False
     yn_to_boolean = lambda val: str(val).strip().upper() == "Y" if (val is not None and not pd.isna(val)) else False
     raw_dataframe["taxable"] = raw_dataframe["taxable"].apply(yn_to_boolean)
     raw_dataframe["is_fixed"] = raw_dataframe["is_fixed"].apply(yn_to_boolean)
@@ -198,6 +215,133 @@ def load_salary_structures_from_csv(salary_directory_path: Path, database_sessio
     return len(structure_instances)
 
 
+# =========================================================================
+# Phase 2 - Task 6: Time & Attendance and Leave Loaders
+# =========================================================================
+
+def load_holidays_from_csv(source_directory_path: Path, database_session: Session) -> int:
+    """Loads official holiday calendar."""
+    raw_dataframe = pd.read_csv(source_directory_path / "holidays.csv")
+    raw_dataframe["holiday_date"] = raw_dataframe["holiday_date"].apply(parse_optional_date)
+    raw_dataframe["calendar_note"] = raw_dataframe["calendar_note"].apply(
+        lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan") else str(val).strip()
+    )
+    records = raw_dataframe.to_dict(orient="records")
+    database_session.add_all([Holiday(**r) for r in records])
+    return len(records)
+
+
+def load_leave_types_from_csv(source_directory_path: Path, database_session: Session) -> int:
+    """Loads master leave types, quotas, and rules."""
+    raw_dataframe = pd.read_csv(source_directory_path / "leave_types.csv")
+    raw_dataframe["annual_quota_days"] = raw_dataframe["annual_quota_days"].apply(
+        lambda val: parse_optional_decimal(val, default=Decimal("0.0"))
+    )
+    raw_dataframe["max_carry_forward_days"] = raw_dataframe["max_carry_forward_days"].apply(
+        lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan") else int(float(val))
+    )
+    raw_dataframe["policy_note"] = raw_dataframe["policy_note"].apply(
+        lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan") else str(val).strip()
+    )
+    records = raw_dataframe.to_dict(orient="records")
+    database_session.add_all([LeaveType(**r) for r in records])
+    return len(records)
+
+
+def load_leave_balances_from_csv(source_directory_path: Path, database_session: Session) -> int:
+    """Loads employee annual leave entitlement and balance ledgers."""
+    raw_dataframe = pd.read_csv(source_directory_path / "leave_balances.csv")
+    raw_dataframe["as_of_date"] = raw_dataframe["as_of_date"].apply(parse_optional_date)
+
+    decimal_fields = [
+        "cl_entitlement", "cl_used", "cl_balance",
+        "sl_entitlement", "sl_used", "sl_balance",
+        "el_used_fy", "el_balance", "pending_days",
+    ]
+    for field in decimal_fields:
+        raw_dataframe[field] = raw_dataframe[field].apply(
+            lambda val: parse_optional_decimal(val, default=Decimal("0.0"))
+        )
+
+    records = raw_dataframe.to_dict(orient="records")
+    database_session.add_all([LeaveBalance(**r) for r in records])
+    return len(records)
+
+
+def load_leave_requests_from_csv(source_directory_path: Path, database_session: Session) -> int:
+    """Loads leave applications, statuses (PENDING/APPROVED/REJECTED), and decisions."""
+    raw_dataframe = pd.read_csv(source_directory_path / "leave_requests.csv")
+    raw_dataframe["start_date"] = raw_dataframe["start_date"].apply(parse_optional_date)
+    raw_dataframe["end_date"] = raw_dataframe["end_date"].apply(parse_optional_date)
+    raw_dataframe["applied_on"] = raw_dataframe["applied_on"].apply(parse_optional_date)
+    raw_dataframe["decided_on"] = raw_dataframe["decided_on"].apply(parse_optional_date)
+    raw_dataframe["days"] = raw_dataframe["days"].apply(
+        lambda val: parse_optional_decimal(val, default=Decimal("0.0"))
+    )
+    raw_dataframe["reason"] = raw_dataframe["reason"].apply(
+        lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan") else str(val).strip()
+    )
+    raw_dataframe["approver_id"] = raw_dataframe["approver_id"].apply(
+        lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan") else str(val).strip()
+    )
+
+    records = raw_dataframe.to_dict(orient="records")
+    database_session.add_all([LeaveRequest(**r) for r in records])
+    return len(records)
+
+
+def load_attendance_from_csv_in_chunks(
+    source_directory_path: Path,
+    database_session: Session,
+    chunksize: int = 10000,
+) -> int:
+    """
+    Loads large-scale attendance logs (150,000+ rows) in streaming chunks to keep memory usage minimal.
+    Uses bulk insert mappings for high-performance ingestion.
+    """
+    csv_file_path = source_directory_path / "attendance.csv"
+    total_loaded_records = 0
+    chunk_index = 0
+
+    for chunk_df in pd.read_csv(csv_file_path, chunksize=chunksize):
+        chunk_index += 1
+
+        chunk_df["attendance_date"] = chunk_df["attendance_date"].apply(parse_optional_date)
+        chunk_df["hours_worked"] = chunk_df["hours_worked"].apply(parse_optional_decimal)
+        chunk_df["overtime_hours"] = chunk_df["overtime_hours"].apply(
+            lambda val: parse_optional_decimal(val, default=Decimal("0.00"))
+        )
+        chunk_df["leave_type_code"] = chunk_df["leave_type_code"].apply(
+            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+        )
+        chunk_df["check_in"] = chunk_df["check_in"].apply(
+            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+        )
+        chunk_df["check_out"] = chunk_df["check_out"].apply(
+            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+        )
+        chunk_df["late_flag"] = chunk_df["late_flag"].apply(
+            lambda val: "N" if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+        )
+        chunk_df["data_quality_flag"] = chunk_df["data_quality_flag"].apply(
+            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+        )
+        chunk_df["department_id"] = chunk_df["department_id"].apply(
+            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+        )
+        chunk_df["source"] = chunk_df["source"].apply(
+            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+        )
+
+        records = chunk_df.to_dict(orient="records")
+        database_session.bulk_insert_mappings(Attendance, records)
+        database_session.flush()
+        total_loaded_records += len(records)
+        print(f"      [Chunk {chunk_index:02d}] Ingested {len(records):,} attendance records (Cumulative: {total_loaded_records:,})")
+
+    return total_loaded_records
+
+
 def execute_atomic_all_or_nothing_seeding_transaction(
     active_database_session: Session,
     csv_source_directory_path: Path,
@@ -247,6 +391,33 @@ def execute_atomic_all_or_nothing_seeding_transaction(
         )
         print(f"   [+] Loaded {inserted_structures_count} salary structures")
 
+        # Task 6 Tables
+        inserted_holidays_count: int = load_holidays_from_csv(
+            csv_source_directory_path, active_database_session
+        )
+        print(f"   [+] Loaded {inserted_holidays_count} holidays")
+
+        inserted_leave_types_count: int = load_leave_types_from_csv(
+            csv_source_directory_path, active_database_session
+        )
+        print(f"   [+] Loaded {inserted_leave_types_count} leave types")
+
+        inserted_leave_balances_count: int = load_leave_balances_from_csv(
+            csv_source_directory_path, active_database_session
+        )
+        print(f"   [+] Loaded {inserted_leave_balances_count} leave balances")
+
+        inserted_leave_requests_count: int = load_leave_requests_from_csv(
+            csv_source_directory_path, active_database_session
+        )
+        print(f"   [+] Loaded {inserted_leave_requests_count} leave requests")
+
+        print("   [+] Ingesting attendance records in chunks (150,000+ rows)...")
+        inserted_attendance_count: int = load_attendance_from_csv_in_chunks(
+            csv_source_directory_path, active_database_session, chunksize=10000
+        )
+        print(f"   [+] Loaded {inserted_attendance_count:,} attendance records total")
+
         print("\n[TRANSACTION] Committing atomic transaction to persistent database...")
         active_database_session.commit()
         print("[TRANSACTION] Atomic transaction successfully committed. All tables populated safely.")
@@ -259,6 +430,11 @@ def execute_atomic_all_or_nothing_seeding_transaction(
             "salary_components": inserted_components_count,
             "salary_revisions": inserted_revisions_count,
             "salary_structures": inserted_structures_count,
+            "holidays": inserted_holidays_count,
+            "leave_types": inserted_leave_types_count,
+            "leave_balances": inserted_leave_balances_count,
+            "leave_requests": inserted_leave_requests_count,
+            "attendance": inserted_attendance_count,
         }
 
     except Exception as unhandled_seeding_transaction_error:
@@ -275,10 +451,14 @@ def seed_database() -> Dict[str, Dict[str, Any]]:
     salary_csv_directory_path: Path = resolve_salary_csv_source_directory()
 
     print("=" * 65)
-    print("[SEED] LedgerForge - Company & Salary Data Seeder (Task 3 & 5)")
+    print("[SEED] LedgerForge - Enterprise Data Seeder (Task 3, 5 & 6)")
     print("=" * 65)
     print(f"Workforce CSV Directory: {csv_source_directory_path}")
     print(f"Salary CSV Directory:    {salary_csv_directory_path}\n")
+
+    # Count attendance lines without reading all 150k into memory
+    with open(csv_source_directory_path / "attendance.csv", "r", encoding="utf-8") as f:
+        attendance_row_count = sum(1 for _ in f) - 1
 
     expected_csv_row_counts: Dict[str, int] = {
         "departments": len(pd.read_csv(csv_source_directory_path / "departments.csv")),
@@ -288,6 +468,11 @@ def seed_database() -> Dict[str, Dict[str, Any]]:
         "salary_components": len(pd.read_csv(salary_csv_directory_path / "salary_components.csv")),
         "salary_revisions": len(pd.read_csv(salary_csv_directory_path / "salary_revisions.csv")),
         "salary_structures": len(pd.read_csv(salary_csv_directory_path / "salary_structures.csv")),
+        "holidays": len(pd.read_csv(csv_source_directory_path / "holidays.csv")),
+        "leave_types": len(pd.read_csv(csv_source_directory_path / "leave_types.csv")),
+        "leave_balances": len(pd.read_csv(csv_source_directory_path / "leave_balances.csv")),
+        "leave_requests": len(pd.read_csv(csv_source_directory_path / "leave_requests.csv")),
+        "attendance": attendance_row_count,
     }
 
     with DatabaseSessionFactory() as active_database_session:
@@ -306,6 +491,11 @@ def seed_database() -> Dict[str, Dict[str, Any]]:
             "salary_components": active_database_session.scalar(select(func.count()).select_from(SalaryComponent)),
             "salary_revisions": active_database_session.scalar(select(func.count()).select_from(SalaryRevision)),
             "salary_structures": active_database_session.scalar(select(func.count()).select_from(SalaryStructure)),
+            "holidays": active_database_session.scalar(select(func.count()).select_from(Holiday)),
+            "leave_types": active_database_session.scalar(select(func.count()).select_from(LeaveType)),
+            "leave_balances": active_database_session.scalar(select(func.count()).select_from(LeaveBalance)),
+            "leave_requests": active_database_session.scalar(select(func.count()).select_from(LeaveRequest)),
+            "attendance": active_database_session.scalar(select(func.count()).select_from(Attendance)),
         }
 
     print("\n" + "=" * 65)
