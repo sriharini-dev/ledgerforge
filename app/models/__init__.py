@@ -5,6 +5,9 @@ from .employee_assignment import EmployeeAssignment
 from .salary_components import SalaryComponent
 from .salary_revision import SalaryRevision
 from .salary_structure import SalaryStructure
+from .holiday import Holiday
+from .leave import LeaveType, LeaveBalance, LeaveRequest
+from .attendance import Attendance
 
 __all__ = [
     "Department",
@@ -14,4 +17,9 @@ __all__ = [
     "SalaryComponent",
     "SalaryRevision",
     "SalaryStructure",
+    "Holiday",
+    "LeaveType",
+    "LeaveBalance",
+    "LeaveRequest",
+    "Attendance",
 ]
