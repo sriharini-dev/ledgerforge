@@ -19,6 +19,11 @@ from app.models import (
     SalaryComponent,
     SalaryRevision,
     SalaryStructure,
+    Holiday,
+    LeaveType,
+    LeaveBalance,
+    LeaveRequest,
+    Attendance,
 )
 
 alembic_config = context.config
