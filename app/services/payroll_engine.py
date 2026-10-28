@@ -254,3 +254,158 @@ def calculate_overtime(
     ot_pay = (capped_hours * monthly_fixed_gross * params.ot_multiplier) / params.working_hours_per_month
     return round_money(capped_hours), round_money(ot_pay)
 
+
+# ==============================================================================
+# Step 3: Statutory Deductions (PF, ESI, Professional Tax, TDS)
+# ==============================================================================
+
+TAX_SLABS_NEW_REGIME = [
+    (Decimal("400000.00"), Decimal("800000.00"), Decimal("0.05")),
+    (Decimal("800000.00"), Decimal("1200000.00"), Decimal("0.10")),
+    (Decimal("1200000.00"), Decimal("1600000.00"), Decimal("0.15")),
+    (Decimal("1600000.00"), Decimal("2000000.00"), Decimal("0.20")),
+    (Decimal("2000000.00"), Decimal("2400000.00"), Decimal("0.25")),
+    (Decimal("2400000.00"), None, Decimal("0.30")),
+]
+
+STANDARD_DEDUCTION = Decimal("75000.00")
+REBATE_THRESHOLD_TAXABLE = Decimal("1200000.00")
+HEALTH_EDUCATION_CESS_RATE = Decimal("1.04")  # 4% cess
+
+
+def calculate_pf(
+    earned_basic: Decimal,
+    is_permanent: bool = True,
+    params: StatutoryParameters = StatutoryParameters()
+) -> tuple[Decimal, Decimal]:
+    """
+    Computes Provident Fund (PF) contributions for employee and employer.
+    
+    Rules:
+    - Fixed-term contract staff / contractors have PF = 0.
+    - Only Permanent employees receive PF.
+    - Rate is 12% of earned basic.
+    - Basic wage ceiling is capped at ₹15,000.00 per month.
+    
+    Returns:
+        (pf_employee, pf_employer)
+    """
+    if not is_permanent or earned_basic <= Decimal("0"):
+        return Decimal("0.00"), Decimal("0.00")
+    
+    capped_basic = min(earned_basic, params.pf_wage_ceiling)
+    rate = params.pf_employee_rate / Decimal("100.0")
+    
+    pf_employee = round_money(capped_basic * rate)
+    pf_employer = round_money(capped_basic * rate)
+    return pf_employee, pf_employer
+
+
+def calculate_esi(
+    monthly_fixed_gross: Decimal,
+    gross_pay: Decimal,
+    is_permanent: bool = True,
+    params: StatutoryParameters = StatutoryParameters()
+) -> tuple[Decimal, Decimal]:
+    """
+    Computes Employee State Insurance (ESI) contributions.
+    
+    Rules:
+    - Only Permanent employees are eligible.
+    - ESI applies ONLY IF monthly fixed gross is <= ₹21,000.00.
+    - Employee contribution: 0.75% of actual monthly Gross Pay.
+    - Employer contribution: 3.25% of actual monthly Gross Pay.
+    
+    Returns:
+        (esi_employee, esi_employer)
+    """
+    if not is_permanent or monthly_fixed_gross > params.esi_wage_limit or gross_pay <= Decimal("0"):
+        return Decimal("0.00"), Decimal("0.00")
+    
+    ee_rate = params.esi_employee_rate / Decimal("100.0")
+    er_rate = params.esi_employer_rate / Decimal("100.0")
+    
+    esi_employee = round_money(gross_pay * ee_rate)
+    esi_employer = round_money(gross_pay * er_rate)
+    return esi_employee, esi_employer
+
+
+def calculate_pt(
+    gross_pay: Decimal,
+    params: StatutoryParameters = StatutoryParameters()
+) -> Decimal:
+    """
+    Computes Professional Tax (PT).
+    
+    Rule:
+    - Monthly Gross Pay >= ₹25,000.00 incurs flat ₹200.00 per month.
+    - Otherwise ₹0.00.
+    """
+    if gross_pay >= params.pt_gross_threshold:
+        return params.pt_monthly
+    return Decimal("0.00")
+
+
+def compute_annual_tax(gross_income: Decimal) -> Decimal:
+    """
+    Computes annual income tax under the New Tax Regime with Section 87A rebate
+    and marginal relief.
+    
+    Steps:
+    1. Taxable income = max(0, gross_income - Standard Deduction (₹75,000)).
+    2. If Taxable income <= ₹12,00,000: Full rebate, tax = 0.
+    3. Else calculate slab tax across progressive brackets.
+    4. Apply Marginal Relief: Tax cannot exceed the excess of taxable income over ₹12,00,000.
+    5. Add 4% Health and Education Cess.
+    """
+    taxable_income = max(Decimal("0.00"), gross_income - STANDARD_DEDUCTION)
+    
+    if taxable_income <= REBATE_THRESHOLD_TAXABLE:
+        return Decimal("0.00")
+    
+    slab_tax = Decimal("0.00")
+    for lower, upper, rate in TAX_SLABS_NEW_REGIME:
+        if taxable_income > lower:
+            taxable_in_bracket = (min(taxable_income, upper) if upper else taxable_income) - lower
+            slab_tax += taxable_in_bracket * rate
+    
+    # Section 87A Marginal Relief check
+    excess_income = taxable_income - REBATE_THRESHOLD_TAXABLE
+    if slab_tax > excess_income:
+        slab_tax = excess_income
+        
+    return slab_tax * HEALTH_EDUCATION_CESS_RATE
+
+
+def calculate_tds(
+    monthly_fixed_gross: Decimal,
+    earned_fixed_pay: Decimal,
+    variable_pay: Decimal = Decimal("0.00")
+) -> Decimal:
+    """
+    Computes monthly Tax Deducted at Source (TDS).
+    
+    Design:
+    1. Base annual tax is computed on annualized monthly fixed gross (12 months).
+    2. The base tax is pro-rated to the month based on earned fixed pay.
+    3. Any supplemental earnings (variable bonus/incentive) are taxed at their
+       incremental annual tax impact.
+    """
+    annual_gross = monthly_fixed_gross * Decimal("12")
+    base_annual_tax = compute_annual_tax(annual_gross)
+    
+    if annual_gross > Decimal("0.00"):
+        effective_rate = base_annual_tax / annual_gross
+    else:
+        effective_rate = Decimal("0.00")
+        
+    monthly_base_tds = earned_fixed_pay * effective_rate
+    
+    bonus_tax = Decimal("0.00")
+    if variable_pay > Decimal("0.00"):
+        tax_with_bonus = compute_annual_tax(annual_gross + variable_pay)
+        bonus_tax = tax_with_bonus - base_annual_tax
+        
+    return round_money(monthly_base_tds + bonus_tax)
+
+
