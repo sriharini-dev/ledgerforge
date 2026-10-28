@@ -154,3 +154,103 @@ class PayrollResult:
     employer_cost: Decimal
     
     calculation_note: str
+
+
+# ==============================================================================
+# Step 2: Earnings, LOP, and Overtime Calculation Functions
+# ==============================================================================
+
+OVERTIME_ELIGIBLE_DEPARTMENTS = {"D06", "D07", "D08", "D09"}
+OVERTIME_ELIGIBLE_LEVELS = {1, 2}
+
+
+def is_role_overtime_eligible(department_id: str, level: int) -> bool:
+    """
+    Checks if an employee's department and job level qualify for paid overtime.
+    Eligible roles: Levels 1-2 in Customer Support (D06), HR (D07),
+    Finance (D08), and Operations & IT (D09).
+    """
+    return (department_id in OVERTIME_ELIGIBLE_DEPARTMENTS) and (level in OVERTIME_ELIGIBLE_LEVELS)
+
+
+def calculate_component_earned(
+    monthly_amount: Decimal,
+    calendar_days: int,
+    payable_days: Decimal
+) -> Decimal:
+    """
+    Calculates the earned portion of any fixed salary component (Basic, HRA, etc.)
+    pro-rated by payable days over total calendar days in the month.
+    
+    Formula:
+        Earned = round_money(Monthly Amount * Payable Days / Calendar Days)
+    """
+    if calendar_days <= 0 or payable_days <= Decimal("0"):
+        return Decimal("0.00")
+    
+    # Pro-rate using Decimal precision before final rounding
+    earned = (monthly_amount * payable_days) / Decimal(str(calendar_days))
+    return round_money(earned)
+
+
+def calculate_earned_fixed_pay(
+    structure: FixedSalaryStructure,
+    calendar_days: int,
+    payable_days: Decimal
+) -> tuple[FixedSalaryStructure, Decimal]:
+    """
+    Calculates the earned breakdown for all fixed pay components and total earned fixed pay.
+    
+    Returns:
+        tuple of (earned_structure, total_earned_fixed_pay)
+    """
+    earned_basic = calculate_component_earned(structure.basic, calendar_days, payable_days)
+    earned_hra = calculate_component_earned(structure.hra, calendar_days, payable_days)
+    earned_conv = calculate_component_earned(structure.conveyance, calendar_days, payable_days)
+    earned_med = calculate_component_earned(structure.medical, calendar_days, payable_days)
+    earned_special = calculate_component_earned(structure.special_allowance, calendar_days, payable_days)
+    
+    total_earned = earned_basic + earned_hra + earned_conv + earned_med + earned_special
+    
+    earned_structure = FixedSalaryStructure(
+        monthly_fixed_gross=total_earned,
+        basic=earned_basic,
+        hra=earned_hra,
+        conveyance=earned_conv,
+        medical=earned_med,
+        special_allowance=earned_special
+    )
+    return earned_structure, total_earned
+
+
+def calculate_overtime(
+    monthly_fixed_gross: Decimal,
+    overtime_hours: Decimal,
+    is_eligible: bool,
+    params: StatutoryParameters = StatutoryParameters()
+) -> tuple[Decimal, Decimal]:
+    """
+    Calculates paid overtime hours and overtime pay.
+    
+    Rules:
+    - Only eligible roles receive overtime pay.
+    - Paid hours are capped at 50 hours per month.
+    - Hourly rate = monthly_fixed_gross / 208 hours (26 days * 8 hours).
+    - Overtime multiplier = 2x hourly rate.
+    
+    Formula:
+        Overtime Pay = round_money(Capped Hours * (Monthly Fixed Gross / 208) * 2)
+    
+    Returns:
+        (overtime_hours_paid, overtime_pay)
+    """
+    if not is_eligible or overtime_hours <= Decimal("0"):
+        return Decimal("0.0"), Decimal("0.00")
+    
+    capped_hours = min(overtime_hours, params.ot_monthly_cap_hours)
+    
+    # Hourly Rate = monthly_fixed_gross / 208
+    # OT Pay = capped_hours * (monthly_fixed_gross / 208) * 2
+    ot_pay = (capped_hours * monthly_fixed_gross * params.ot_multiplier) / params.working_hours_per_month
+    return round_money(capped_hours), round_money(ot_pay)
+
