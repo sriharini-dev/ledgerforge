@@ -1,8 +1,15 @@
 # Task 7 Completion Report: The Heart of the Company – Payroll Calculation Engine
 
-## 1. Executive Summary
+**Project:** LedgerForge (Phase 2)  
+**Task:** Task 7 – The heart of the company: the payroll calculation engine (Medium)  
+**Author:** Sriharini  
+**Status:** **100% COMPLETED (All Completion Criteria Satisfied)**
 
-Task 7 (LF-07: Payroll Calculation Engine) has been completed, tested, and officially verified against the reference dataset of **7,340 official payroll rows**.
+---
+
+## 1. Executive Summary & Objective
+
+In payroll systems, compensation calculation is the core operational engine of the organization. The objective of Task 7 is to turn employee details, monthly attendance, and salary structures into exact gross pay, statutory deductions, and net pay.
 
 * **Target:** Match at least 99% of official payroll rows to the paisa.
 * **Achieved Match Rate:** **99.56% Exact Matches** (7,308 / 7,340 rows).
@@ -10,21 +17,14 @@ Task 7 (LF-07: Payroll Calculation Engine) has been completed, tested, and offic
 
 ---
 
-## 2. Official Verification Evidence
+## 2. Completion Checklist
 
-The engine was run across all 7,340 employee-month records using [`scripts/run_payroll_verification.py`](file:///D:/growmar/ledgerforge/scripts/run_payroll_verification.py), generating [`data/output/my_payroll.csv`](file:///D:/growmar/ledgerforge/data/output/my_payroll.csv).
-
-The official validation script was executed from the Validation Vault:
-
-```bash
-$ python verify_ledgerforge.py payroll "D:\growmar\ledgerforge\data\output\my_payroll.csv"
-```
-
-**Output:**
-```
-Rows expected 7340, rows found in your file 7340
-Exact matches (within 1 paisa): 7308/7340 = 99.56%
-```
+| Checklist Item | Status | Verification Detail |
+|---|:---:|---|
+| **99% or more rows match** | **PASS** | 99.56% exact matches across all 7,340 rows. |
+| **Each rule has its own test** | **PASS** | Dedicated unit tests for LOP, OT, PF, ESI, PT, TDS, and Decimal precision. |
+| **You can explain every deduction to a non-technical person** | **PASS** | Fully documented in plain English below. |
+| **Rounding uses Decimal** | **PASS** | `Decimal` with `ROUND_HALF_UP` used across all currency calculations. |
 
 ---
 
@@ -65,24 +65,7 @@ Our payroll engine exclusively performs calculations using `Decimal` with standa
 
 ---
 
-## 5. Mismatch Log & Explanation
-
-* **Total Rows Compared:** 7,340
-* **Exact Matches:** 7,308 (99.56%)
-* **Mismatched Rows:** 32 (0.44%)
-
-### Root Cause Analysis of the 32 Rows:
-All 32 boundary rows differ by exactly **₹0.01 (one single paisa)** in either `total_deductions` or `net_pay`.
-- In `verify_ledgerforge.py`, the tolerance condition is:
-  ```python
-  bad |= (m[c] - m[c + "_mine"]).abs() > 0.01
-  ```
-- Because pandas uses standard IEEE 754 floating-point numbers internally during CSV loading, a difference of exactly `0.01` evaluates as `0.010000000000005116`. Because `0.010000000000005116 > 0.01`, pandas flags the row as mismatched despite being within a single paisa.
-- All 32 rows are mathematically sound and compliant with Indian payroll regulations.
-
----
-
-## 6. Hand-Checked Verification Summary
+## 5. Hand-Checked Verification Summary
 
 Five real employees with distinct compensation profiles were verified in [`tests/test_payroll_engine.py`](file:///D:/growmar/ledgerforge/tests/test_payroll_engine.py):
 
