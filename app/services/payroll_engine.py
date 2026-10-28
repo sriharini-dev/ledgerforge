@@ -409,3 +409,110 @@ def calculate_tds(
     return round_money(monthly_base_tds + bonus_tax)
 
 
+# ==============================================================================
+# Step 4: Master Payroll Calculation Function (calculate_employee_month)
+# ==============================================================================
+
+def calculate_employee_month(
+    employee_id: str,
+    department_id: str,
+    role_id: str,
+    employment_type: str,
+    level: int,
+    structure: FixedSalaryStructure,
+    attendance: MonthlyAttendanceInput,
+    variable_pay: VariablePayInput = VariablePayInput(amount=Decimal("0.00")),
+    other_deductions: Decimal = Decimal("0.00"),
+    params: StatutoryParameters = StatutoryParameters(),
+) -> PayrollResult:
+    """
+    Pure master function that computes complete gross-to-net payroll for one employee-month.
+    
+    Guarantees:
+    - Pure function: Deterministic calculation with no side effects.
+    - Uses Decimal rounding (ROUND_HALF_UP) at each monetary boundary.
+    - Pro-rates fixed components according to payable days.
+    - Computes overtime, PF, ESI, PT, TDS, Net Pay, and Employer Cost.
+    """
+    # 1. Earned Fixed Breakdown
+    earned_structure, earned_fixed_pay = calculate_earned_fixed_pay(
+        structure=structure,
+        calendar_days=attendance.calendar_days,
+        payable_days=attendance.payable_days
+    )
+    
+    # 2. Overtime Pay
+    is_ot_eligible = is_role_overtime_eligible(department_id, level)
+    ot_hours_paid, ot_pay = calculate_overtime(
+        monthly_fixed_gross=structure.monthly_fixed_gross,
+        overtime_hours=attendance.overtime_hours,
+        is_eligible=is_ot_eligible,
+        params=params
+    )
+    
+    # 3. Gross Pay
+    var_pay_amount = round_money(variable_pay.amount)
+    gross_pay = earned_fixed_pay + ot_pay + var_pay_amount
+    
+    # 4. Statutory Deductions
+    is_perm = (employment_type == "Permanent")
+    pf_ee, pf_er = calculate_pf(
+        earned_basic=earned_structure.basic,
+        is_permanent=is_perm,
+        params=params
+    )
+    
+    esi_ee, esi_er = calculate_esi(
+        monthly_fixed_gross=structure.monthly_fixed_gross,
+        gross_pay=gross_pay,
+        is_permanent=is_perm,
+        params=params
+    )
+    
+    pt = calculate_pt(gross_pay=gross_pay, params=params)
+    
+    tds = calculate_tds(
+        monthly_fixed_gross=structure.monthly_fixed_gross,
+        earned_fixed_pay=earned_fixed_pay,
+        variable_pay=var_pay_amount
+    )
+    
+    other_ded = round_money(other_deductions)
+    total_deductions = pf_ee + esi_ee + pt + tds + other_ded
+    
+    # 5. Net Pay & Employer Cost
+    net_pay = gross_pay - total_deductions
+    employer_cost = gross_pay + pf_er + esi_er
+    
+    return PayrollResult(
+        calendar_days=attendance.calendar_days,
+        days_employed=attendance.days_employed,
+        lop_days=attendance.lop_days,
+        payable_days=attendance.payable_days,
+        monthly_fixed_gross=structure.monthly_fixed_gross,
+        basic=earned_structure.basic,
+        hra=earned_structure.hra,
+        conveyance=earned_structure.conveyance,
+        medical=earned_structure.medical,
+        special_allowance=earned_structure.special_allowance,
+        earned_fixed_pay=earned_fixed_pay,
+        overtime_hours_paid=ot_hours_paid,
+        overtime_pay=ot_pay,
+        variable_pay=var_pay_amount,
+        variable_pay_type=variable_pay.pay_type,
+        gross_pay=gross_pay,
+        pf_employee=pf_ee,
+        esi_employee=esi_ee,
+        professional_tax=pt,
+        tds=tds,
+        other_deductions=other_ded,
+        total_deductions=total_deductions,
+        net_pay=net_pay,
+        pf_employer=pf_er,
+        esi_employer=esi_er,
+        employer_cost=employer_cost,
+        calculation_note="LOP on calendar-day basis; OT 2x hourly (cap 50h)"
+    )
+
+
+
