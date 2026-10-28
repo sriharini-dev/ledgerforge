@@ -406,7 +406,7 @@ def calculate_tds(
         tax_with_bonus = compute_annual_tax(annual_gross + variable_pay)
         bonus_tax = tax_with_bonus - base_annual_tax
         
-    return round_money(monthly_base_tds + bonus_tax)
+    return round_money(monthly_base_tds) + round_money(bonus_tax)
 
 
 # ==============================================================================
