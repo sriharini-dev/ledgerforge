@@ -15,8 +15,14 @@ from app.services.receivables_service import AccountsReceivableReportService
 @pytest.fixture
 def database_session():
     session = DatabaseSessionFactory()
+    session.query(InvoicePayment).filter(InvoicePayment.payment_id.like('PAY-TEST-%')).delete(synchronize_session=False)
+    session.query(Invoice).filter(Invoice.invoice_id.like('INV-TEST-%')).delete(synchronize_session=False)
+    session.commit()
     yield session
     session.rollback()
+    session.query(InvoicePayment).filter(InvoicePayment.payment_id.like('PAY-TEST-%')).delete(synchronize_session=False)
+    session.query(Invoice).filter(Invoice.invoice_id.like('INV-TEST-%')).delete(synchronize_session=False)
+    session.commit()
     session.close()
 
 
