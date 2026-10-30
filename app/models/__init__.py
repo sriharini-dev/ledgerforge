@@ -8,6 +8,7 @@ from .salary_structure import SalaryStructure
 from .holiday import Holiday
 from .leave import LeaveType, LeaveBalance, LeaveRequest
 from .attendance import Attendance
+from .invoice import Client, Invoice, InvoiceItem, InvoicePayment
 
 __all__ = [
     "Department",
@@ -22,4 +23,8 @@ __all__ = [
     "LeaveBalance",
     "LeaveRequest",
     "Attendance",
+    "Client",
+    "Invoice",
+    "InvoiceItem",
+    "InvoicePayment",
 ]
