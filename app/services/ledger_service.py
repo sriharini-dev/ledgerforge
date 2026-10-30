@@ -250,8 +250,7 @@ class DoubleEntryLedgerService:
             journal_lines=inverted_reversal_lines,
         )
 
-        created_reversal_entry = self.create_journal_entry(reversal_creation_payload)
-        return created_reversal_entry
+        return self.create_journal_entry(reversal_creation_payload)
 
     def calculate_account_balance_as_of_date(
         self,
@@ -317,6 +316,10 @@ class DoubleEntryLedgerService:
             raise ValueError(f"No payroll items found for run '{payroll_run_identifier}'.")
 
         sum_gross_earnings = self._quantize_monetary_decimal(matched_items["gross_pay"].sum())
+        sum_overtime_pay = self._quantize_monetary_decimal(matched_items["overtime_pay"].sum())
+        sum_variable_bonus = self._quantize_monetary_decimal(matched_items["variable_pay"].sum())
+        sum_regular_salaries = sum_gross_earnings - sum_overtime_pay - sum_variable_bonus
+
         sum_pf_employer_cost = self._quantize_monetary_decimal(matched_items["pf_employer"].sum())
         sum_esi_employer_cost = self._quantize_monetary_decimal(matched_items["esi_employer"].sum())
 
@@ -324,6 +327,7 @@ class DoubleEntryLedgerService:
         sum_esi_employee_deduction = self._quantize_monetary_decimal(matched_items["esi_employee"].sum())
         sum_professional_tax_deduction = self._quantize_monetary_decimal(matched_items["professional_tax"].sum())
         sum_tds_tax_deduction = self._quantize_monetary_decimal(matched_items["tds"].sum())
+        sum_other_deductions = self._quantize_monetary_decimal(matched_items["other_deductions"].sum())
         sum_net_take_home_pay = self._quantize_monetary_decimal(matched_items["net_pay"].sum())
 
         total_pf_liability_remittance = sum_pf_employee_deduction + sum_pf_employer_cost
@@ -332,18 +336,41 @@ class DoubleEntryLedgerService:
         constructed_posting_lines: List[JournalLineInsertionSchema] = [
             JournalLineInsertionSchema(
                 account_code=5001,
-                debit_amount=sum_gross_earnings,
+                debit_amount=sum_regular_salaries,
                 credit_amount=Decimal("0.00"),
-                line_description=f"Monthly Gross Salaries and Wages for {payroll_run_identifier}",
+                line_description=f"Salaries & Wages for {payroll_run_identifier}",
             ),
+        ]
+
+        if sum_overtime_pay > Decimal("0.00"):
+            constructed_posting_lines.append(
+                JournalLineInsertionSchema(
+                    account_code=5002,
+                    debit_amount=sum_overtime_pay,
+                    credit_amount=Decimal("0.00"),
+                    line_description=f"Overtime Expense for {payroll_run_identifier}",
+                )
+            )
+
+        if sum_variable_bonus > Decimal("0.00"):
+            constructed_posting_lines.append(
+                JournalLineInsertionSchema(
+                    account_code=5003,
+                    debit_amount=sum_variable_bonus,
+                    credit_amount=Decimal("0.00"),
+                    line_description=f"Incentives & Bonus for {payroll_run_identifier}",
+                )
+            )
+
+        constructed_posting_lines.extend([
             JournalLineInsertionSchema(
-                account_code=5002,
+                account_code=5004,
                 debit_amount=sum_pf_employer_cost,
                 credit_amount=Decimal("0.00"),
                 line_description=f"Employer PF Contribution for {payroll_run_identifier}",
             ),
             JournalLineInsertionSchema(
-                account_code=5003,
+                account_code=5005,
                 debit_amount=sum_esi_employer_cost,
                 credit_amount=Decimal("0.00"),
                 line_description=f"Employer ESI Contribution for {payroll_run_identifier}",
@@ -351,34 +378,44 @@ class DoubleEntryLedgerService:
             JournalLineInsertionSchema(
                 account_code=2100,
                 debit_amount=Decimal("0.00"),
-                credit_amount=total_pf_liability_remittance,
-                line_description=f"Provident Fund Payable (Employee + Employer) for {payroll_run_identifier}",
+                credit_amount=sum_net_take_home_pay,
+                line_description=f"Net Salaries Payable to Employees for {payroll_run_identifier}",
             ),
             JournalLineInsertionSchema(
-                account_code=2101,
+                account_code=2110,
+                debit_amount=Decimal("0.00"),
+                credit_amount=total_pf_liability_remittance,
+                line_description=f"PF Payable (Employee + Employer) for {payroll_run_identifier}",
+            ),
+            JournalLineInsertionSchema(
+                account_code=2120,
                 debit_amount=Decimal("0.00"),
                 credit_amount=total_esi_liability_remittance,
                 line_description=f"ESI Payable (Employee + Employer) for {payroll_run_identifier}",
             ),
             JournalLineInsertionSchema(
-                account_code=2102,
+                account_code=2130,
                 debit_amount=Decimal("0.00"),
                 credit_amount=sum_tds_tax_deduction,
-                line_description=f"TDS Income Tax Payable for {payroll_run_identifier}",
+                line_description=f"TDS on Salary Payable for {payroll_run_identifier}",
             ),
             JournalLineInsertionSchema(
-                account_code=2103,
+                account_code=2140,
                 debit_amount=Decimal("0.00"),
                 credit_amount=sum_professional_tax_deduction,
                 line_description=f"Professional Tax Payable for {payroll_run_identifier}",
             ),
-            JournalLineInsertionSchema(
-                account_code=2104,
-                debit_amount=Decimal("0.00"),
-                credit_amount=sum_net_take_home_pay,
-                line_description=f"Net Salaries Payable to Employee Bank Accounts for {payroll_run_identifier}",
-            ),
-        ]
+        ])
+
+        if sum_other_deductions > Decimal("0.00"):
+            constructed_posting_lines.append(
+                JournalLineInsertionSchema(
+                    account_code=1300,
+                    debit_amount=Decimal("0.00"),
+                    credit_amount=sum_other_deductions,
+                    line_description=f"Recovery of employee advances for {payroll_run_identifier}",
+                )
+            )
 
         payroll_entry_payload = JournalEntryInsertionSchema(
             entry_date=posting_transaction_date,
