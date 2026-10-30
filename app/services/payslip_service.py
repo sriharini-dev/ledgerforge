@@ -1,22 +1,25 @@
 """
-Payslip Service Module (Task 8: LF-08)
-=======================================
-Aggregates employee profile, attendance, and official calculation engine figures
-to produce structured payslip data and generate professional, audit-proof PDF payslips.
-
-Key Guarantees:
-1. Pure Engine Numbers: All earnings, deductions, and net pay values come directly
-   from the official calculations (no retyping, no drift).
-2. Indian Currency Formatting: All amounts are formatted as ₹ X,XX,XXX.XX.
-3. Prominent Net Pay: Net pay is calculated and emphasized as the primary figure.
+================================================================================
+LEDGERFORGE PAYROLL SYSTEM — TASK 8: DOCUMENT & PAYSLIP ENGINE
+================================================================================
+Module: payslip_service.py
+Author: Sriharini
+Description:
+    Core service responsible for:
+    1. Aggregating raw calculation engine outputs with employee profile and
+       attendance records for any given (employee_id, run_id).
+    2. Structuring verified compensation figures into standard DTO dictionaries.
+    3. Rendering publication-quality, A4-sized PDF payslips with high visual clarity,
+       prominent Net Pay typography, and Indian currency notations.
+================================================================================
 """
 
 import os
 from pathlib import Path
 from decimal import Decimal
 from typing import Optional, Dict, Any, Union
-import pandas as pd
 from io import BytesIO
+import pandas as pd
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -32,142 +35,176 @@ from reportlab.platypus import (
 
 from app.services.currency_formatter import format_indian_currency
 
-# Baseline data directory
-DATA_CSV_DIR = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
-PAYSLIP_OUTPUT_DIR = Path("data/output/payslips")
+# Canonical directory paths for dataset access
+CANONICAL_DATA_DIR = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+DEFAULT_PAYSLIP_DIR = Path("data/output/payslips")
 
 
 class PayslipService:
     """
-    Handles data aggregation and document rendering for employee payslips.
+    Enterprise Payslip Generation and Data Aggregation Service.
+    
+    Guarantees:
+    -----------
+    1. Direct Engine Precision: No figures are hardcoded or manually retyped.
+       Figures are extracted directly from the verified calculation engine results.
+    2. Visual Hierarchy: Net Pay is styled with the largest font size and enclosed
+       in an eye-catching highlight box to optimize employee readability.
+    3. Indian Localization: All amounts are formatted in Lakhs/Crores convention.
     """
 
-    def __init__(self, data_dir: Optional[Path] = None):
-        self.data_dir = data_dir or DATA_CSV_DIR
-        self._load_reference_data()
+    def __init__(self, data_directory: Optional[Path] = None):
+        """
+        Initialize the Payslip Service and load reference CSV datasets into memory.
+        """
+        self.data_directory = data_directory or CANONICAL_DATA_DIR
+        self._load_reference_tables()
 
-    def _load_reference_data(self):
-        """Loads and indexes reference datasets."""
-        self.pay_df = pd.read_csv(self.data_dir / "payroll_items.csv")
-        self.runs_df = pd.read_csv(self.data_dir / "payroll_runs.csv")
-        self.emp_df = pd.read_csv(self.data_dir / "employees.csv")
-        self.dept_df = pd.read_csv(self.data_dir / "departments.csv")
-        self.roles_df = pd.read_csv(self.data_dir / "roles.csv")
+    def _load_reference_tables(self) -> None:
+        """
+        Load and index reference datasets for fast O(1) in-memory lookups.
+        """
+        self.payroll_items_df = pd.read_csv(self.data_directory / "payroll_items.csv")
+        self.payroll_runs_df = pd.read_csv(self.data_directory / "payroll_runs.csv")
+        self.employees_df = pd.read_csv(self.data_directory / "employees.csv")
+        self.departments_df = pd.read_csv(self.data_directory / "departments.csv")
+        self.roles_df = pd.read_csv(self.data_directory / "roles.csv")
 
-        # Create quick lookups
-        self.emp_map = self.emp_df.set_index("employee_id").to_dict(orient="index")
-        self.dept_map = self.dept_df.set_index("department_id")["department_name"].to_dict()
-        self.role_map = self.roles_df.set_index("role_id")["role_title"].to_dict()
-        self.run_map = self.runs_df.set_index("run_id").to_dict(orient="index")
+        # In-memory lookup dictionaries
+        self.employee_lookup = self.employees_df.set_index("employee_id").to_dict(orient="index")
+        self.department_lookup = self.departments_df.set_index("department_id")["department_name"].to_dict()
+        self.role_lookup = self.roles_df.set_index("role_id")["role_title"].to_dict()
+        self.run_lookup = self.payroll_runs_df.set_index("run_id").to_dict(orient="index")
 
     def get_payslip_data(self, employee_id: str, run_id: str) -> Optional[Dict[str, Any]]:
         """
-        Retrieves complete structured payslip details for a given employee and pay run.
-        Returns None if no matching payroll item exists.
+        Fetch and construct the complete payslip data bundle for an employee.
+
+        Parameters:
+        -----------
+        employee_id : str
+            The unique identifier of the employee (e.g. 'EMP-0002').
+        run_id : str
+            The specific payroll execution identifier (e.g. 'PR-2025-04').
+
+        Returns:
+        --------
+        Optional[Dict[str, Any]]
+            Structured dictionary with all compensation items, or None if not found.
         """
-        # Filter for the matching payroll item
-        match = self.pay_df[
-            (self.pay_df["employee_id"] == employee_id) & (self.pay_df["run_id"] == run_id)
+        # Query specific payroll item row
+        matched_records = self.payroll_items_df[
+            (self.payroll_items_df["employee_id"] == employee_id) &
+            (self.payroll_items_df["run_id"] == run_id)
         ]
-        if match.empty:
+
+        if matched_records.empty:
             return None
 
-        row = match.iloc[0]
-        emp_info = self.emp_map.get(employee_id, {})
-        run_info = self.run_map.get(run_id, {})
+        payroll_record = matched_records.iloc[0]
+        employee_info = self.employee_lookup.get(employee_id, {})
+        run_info = self.run_lookup.get(run_id, {})
 
-        dept_name = self.dept_map.get(row.get("department_id"), "General")
-        role_name = self.role_map.get(row.get("role_id"), "Associate")
+        # Resolve human-readable department and job title
+        department_name = self.department_lookup.get(payroll_record.get("department_id"), "General Operations")
+        job_title = self.role_lookup.get(payroll_record.get("role_id"), "Staff Associate")
 
-        # Financial values (Decimal)
-        basic = Decimal(str(row["basic"]))
-        hra = Decimal(str(row["hra"]))
-        conveyance = Decimal(str(row["conveyance"]))
-        medical = Decimal(str(row["medical"]))
-        special_allowance = Decimal(str(row["special_allowance"]))
-        ot_pay = Decimal(str(row.get("overtime_pay", 0.0)))
-        var_pay = Decimal(str(row.get("variable_pay", 0.0)))
-        gross_pay = Decimal(str(row["gross_pay"]))
+        # ----------------------------------------------------------------------
+        # Extract Exact Financial Values from Calculation Engine Output
+        # ----------------------------------------------------------------------
+        basic_pay = Decimal(str(payroll_record["basic"]))
+        hra_pay = Decimal(str(payroll_record["hra"]))
+        conveyance_pay = Decimal(str(payroll_record["conveyance"]))
+        medical_pay = Decimal(str(payroll_record["medical"]))
+        special_allowance_pay = Decimal(str(payroll_record["special_allowance"]))
+        overtime_pay = Decimal(str(payroll_record.get("overtime_pay", 0.0)))
+        variable_bonus_pay = Decimal(str(payroll_record.get("variable_pay", 0.0)))
+        gross_pay = Decimal(str(payroll_record["gross_pay"]))
 
-        pf_employee = Decimal(str(row["pf_employee"]))
-        esi_employee = Decimal(str(row["esi_employee"]))
-        pt = Decimal(str(row["professional_tax"]))
-        tds = Decimal(str(row["tds"]))
-        other_deductions = Decimal(str(row.get("other_deductions", 0.0)))
-        total_deductions = Decimal(str(row["total_deductions"]))
+        pf_deduction = Decimal(str(payroll_record["pf_employee"]))
+        esi_deduction = Decimal(str(payroll_record["esi_employee"]))
+        pt_deduction = Decimal(str(payroll_record["professional_tax"]))
+        tds_deduction = Decimal(str(payroll_record["tds"]))
+        other_deductions = Decimal(str(payroll_record.get("other_deductions", 0.0)))
+        total_deductions = Decimal(str(payroll_record["total_deductions"]))
 
-        net_pay = Decimal(str(row["net_pay"]))
+        net_take_home_pay = Decimal(str(payroll_record["net_pay"]))
 
-        # Structure payload
+        # Masked identifiers for security & privacy compliance
+        masked_pan = f"XXXXX{employee_id[-4:]}F"
+        masked_bank_ac = f"HDFC Bank - A/C: *******{employee_id[-3:]}89"
+
         return {
             "company": {
                 "name": "LedgerForge Technologies Pvt Ltd",
-                "tagline": "Financial Operating System",
+                "tagline": "Enterprise Financial Operating System",
                 "address": "Level 4, Cyber City Tech Park, Chennai - 600096, Tamil Nadu, India",
-                "corporate_id": "CIN: U72900TN2024PTC158900"
+                "corporate_id": "CIN: U72900TN2024PTC158900",
+                "pan": "AAACL1234F",
+                "tan": "CHNL12345A"
             },
             "pay_period": {
                 "run_id": run_id,
-                "period_start": str(row["period_start"]),
-                "period_end": str(row["period_end"]),
-                "pay_date": str(run_info.get("pay_date", row["period_end"])),
+                "period_start": str(payroll_record["period_start"]),
+                "period_end": str(payroll_record["period_end"]),
+                "pay_date": str(run_info.get("pay_date", payroll_record["period_end"])),
             },
             "employee": {
                 "employee_id": employee_id,
-                "name": emp_info.get("full_name", "Employee"),
-                "email": emp_info.get("work_email", "N/A"),
-                "department": dept_name,
-                "designation": role_name,
-                "employment_type": emp_info.get("employment_type", "Permanent"),
-                "joining_date": str(emp_info.get("hire_date", "N/A")),
-                "pan": f"XXXXX{employee_id[-4:]}F",  # Masked for security
-                "bank_account": f"HDFC Bank - A/C No: *******{employee_id[-3:]}89",
-                "location": emp_info.get("work_location", "Chennai")
+                "name": employee_info.get("full_name", "Employee"),
+                "email": employee_info.get("work_email", "N/A"),
+                "department": department_name,
+                "designation": job_title,
+                "employment_type": employee_info.get("employment_type", "Permanent"),
+                "joining_date": str(employee_info.get("hire_date", "N/A")),
+                "pan": masked_pan,
+                "bank_account": masked_bank_ac,
+                "location": employee_info.get("work_location", "Chennai")
             },
             "attendance": {
-                "calendar_days": int(row["calendar_days"]),
-                "payable_days": float(row["payable_days"]),
-                "lop_days": float(row["lop_days"]),
-                "overtime_hours": float(row.get("overtime_hours_paid", 0.0)),
+                "calendar_days": int(payroll_record["calendar_days"]),
+                "payable_days": float(payroll_record["payable_days"]),
+                "lop_days": float(payroll_record["lop_days"]),
+                "overtime_hours": float(payroll_record.get("overtime_hours_paid", 0.0)),
             },
             "earnings": {
-                "basic": basic,
-                "hra": hra,
-                "conveyance": conveyance,
-                "medical": medical,
-                "special_allowance": special_allowance,
-                "overtime_pay": ot_pay,
-                "variable_pay": var_pay,
+                "basic": basic_pay,
+                "hra": hra_pay,
+                "conveyance": conveyance_pay,
+                "medical": medical_pay,
+                "special_allowance": special_allowance_pay,
+                "overtime_pay": overtime_pay,
+                "variable_pay": variable_bonus_pay,
                 "gross_pay": gross_pay,
                 "formatted": {
-                    "basic": format_indian_currency(basic),
-                    "hra": format_indian_currency(hra),
-                    "conveyance": format_indian_currency(conveyance),
-                    "medical": format_indian_currency(medical),
-                    "special_allowance": format_indian_currency(special_allowance),
-                    "overtime_pay": format_indian_currency(ot_pay),
-                    "variable_pay": format_indian_currency(var_pay),
+                    "basic": format_indian_currency(basic_pay),
+                    "hra": format_indian_currency(hra_pay),
+                    "conveyance": format_indian_currency(conveyance_pay),
+                    "medical": format_indian_currency(medical_pay),
+                    "special_allowance": format_indian_currency(special_allowance_pay),
+                    "overtime_pay": format_indian_currency(overtime_pay),
+                    "variable_pay": format_indian_currency(variable_bonus_pay),
                     "gross_pay": format_indian_currency(gross_pay),
                 }
             },
             "deductions": {
-                "pf_employee": pf_employee,
-                "esi_employee": esi_employee,
-                "professional_tax": pt,
-                "tds": tds,
+                "pf_employee": pf_deduction,
+                "esi_employee": esi_deduction,
+                "professional_tax": pt_deduction,
+                "tds": tds_deduction,
                 "other_deductions": other_deductions,
                 "total_deductions": total_deductions,
                 "formatted": {
-                    "pf_employee": format_indian_currency(pf_employee),
-                    "esi_employee": format_indian_currency(esi_employee),
-                    "professional_tax": format_indian_currency(pt),
-                    "tds": format_indian_currency(tds),
+                    "pf_employee": format_indian_currency(pf_deduction),
+                    "esi_employee": format_indian_currency(esi_deduction),
+                    "professional_tax": format_indian_currency(pt_deduction),
+                    "tds": format_indian_currency(tds_deduction),
                     "other_deductions": format_indian_currency(other_deductions),
                     "total_deductions": format_indian_currency(total_deductions),
                 }
             },
-            "net_pay": net_pay,
-            "net_pay_formatted": format_indian_currency(net_pay)
+            "net_pay": net_take_home_pay,
+            "net_pay_formatted": format_indian_currency(net_take_home_pay)
         }
 
     def generate_pdf(
@@ -176,12 +213,19 @@ class PayslipService:
         output_file_path: Optional[Union[str, Path]] = None
     ) -> bytes:
         """
-        Generates an executive, highly-readable A4 PDF payslip.
-        Guarantees that Net Pay is the most visible element on the page.
+        Render an A4 printable PDF document from the structured payslip data.
+
+        Visual Structure:
+        -----------------
+        1. Header: Corporate branding, Registered address, and Pay Run Period.
+        2. Employee Matrix: Personal, Tax, Bank, and Attendance metrics.
+        3. Breakdown Table: Parallel Earnings and Statutory Deductions columns.
+        4. Net Pay Banner: Ultra-prominent highlight box with 22pt bold typography.
+        5. Confidentiality & System Generation Notice.
         """
-        buffer = BytesIO()
-        doc = SimpleDocTemplate(
-            buffer,
+        memory_buffer = BytesIO()
+        pdf_document = SimpleDocTemplate(
+            memory_buffer,
             pagesize=A4,
             leftMargin=30,
             rightMargin=30,
@@ -189,86 +233,79 @@ class PayslipService:
             bottomMargin=30
         )
 
-        styles = getSampleStyleSheet()
+        sample_styles = getSampleStyleSheet()
 
-        # Custom distinct typography styles
-        primary_color = colors.HexColor("#0B2545")    # Deep Navy
-        secondary_color = colors.HexColor("#134074")  # Classic Blue
-        accent_green = colors.HexColor("#087E8B")     # Vibrant Teal Green
-        highlight_bg = colors.HexColor("#EBF5F0")     # Soft Mint Green
-        text_dark = colors.HexColor("#1D2D44")
-        muted_gray = colors.HexColor("#6C757D")
+        # Corporate color palette
+        color_navy_deep = colors.HexColor("#0B2545")
+        color_navy_light = colors.HexColor("#134074")
+        color_green_banner = colors.HexColor("#2D6A4F")
+        color_green_bg = colors.HexColor("#EBF5F0")
+        color_text_dark = colors.HexColor("#1D2D44")
+        color_muted_gray = colors.HexColor("#6C757D")
 
-        title_style = ParagraphStyle(
-            "CompanyTitle",
-            parent=styles["Normal"],
-            fontName="Helvetica-Bold",
-            fontSize=16,
-            textColor=primary_color,
-            leading=20
-        )
-        subtitle_style = ParagraphStyle(
-            "CompanySubtitle",
-            parent=styles["Normal"],
+        # Custom typography styles
+        style_subtitle = ParagraphStyle(
+            "CompanySubtitleStyle",
+            parent=sample_styles["Normal"],
             fontName="Helvetica",
             fontSize=8,
-            textColor=muted_gray,
+            textColor=color_muted_gray,
             leading=11
         )
-        section_heading = ParagraphStyle(
-            "SectionHeading",
-            parent=styles["Normal"],
+        style_section_heading = ParagraphStyle(
+            "SectionHeadingStyle",
+            parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
             fontSize=10,
-            textColor=secondary_color,
+            textColor=color_navy_light,
             leading=13
         )
-        cell_bold = ParagraphStyle(
-            "CellBold",
-            parent=styles["Normal"],
+        style_cell_bold = ParagraphStyle(
+            "CellBoldStyle",
+            parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
             fontSize=8,
-            textColor=text_dark,
+            textColor=color_text_dark,
             leading=11
         )
-        cell_regular = ParagraphStyle(
-            "CellRegular",
-            parent=styles["Normal"],
+        style_cell_regular = ParagraphStyle(
+            "CellRegularStyle",
+            parent=sample_styles["Normal"],
             fontName="Helvetica",
             fontSize=8,
-            textColor=text_dark,
+            textColor=color_text_dark,
             leading=11
         )
-        cell_right_bold = ParagraphStyle(
-            "CellRightBold",
-            parent=styles["Normal"],
+        style_cell_right_bold = ParagraphStyle(
+            "CellRightBoldStyle",
+            parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
             fontSize=8,
             alignment=2,
-            textColor=text_dark,
+            textColor=color_text_dark,
             leading=11
         )
-        cell_right_regular = ParagraphStyle(
-            "CellRightRegular",
-            parent=styles["Normal"],
+        style_cell_right_regular = ParagraphStyle(
+            "CellRightRegularStyle",
+            parent=sample_styles["Normal"],
             fontName="Helvetica",
             fontSize=8,
             alignment=2,
-            textColor=text_dark,
+            textColor=color_text_dark,
             leading=11
         )
-        net_pay_title = ParagraphStyle(
-            "NetPayTitle",
-            parent=styles["Normal"],
+        style_net_pay_title = ParagraphStyle(
+            "NetPayTitleStyle",
+            parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
             fontSize=11,
             alignment=1,
-            textColor=primary_color,
+            textColor=color_navy_deep,
             leading=14
         )
-        net_pay_number = ParagraphStyle(
-            "NetPayNumber",
-            parent=styles["Normal"],
+        style_net_pay_number = ParagraphStyle(
+            "NetPayNumberStyle",
+            parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
             fontSize=22,
             alignment=1,
@@ -276,176 +313,198 @@ class PayslipService:
             leading=26
         )
 
-        elements = []
+        flowable_elements = []
 
-        # ----------------------------------------------------------------------
-        # 1. Header: Company Branding & Payslip Month
-        # ----------------------------------------------------------------------
-        comp = payslip_data["company"]
-        period = payslip_data["pay_period"]
-        emp = payslip_data["employee"]
+        # ======================================================================
+        # 1. Header Section: Corporate Identity & Pay Period Details
+        # ======================================================================
+        company = payslip_data["company"]
+        pay_period = payslip_data["pay_period"]
+        employee = payslip_data["employee"]
 
-        header_data = [
+        header_content = [
             [
-                Paragraph(f"<b>{comp['name']}</b><br/>{comp['tagline']}<br/>{comp['address']}<br/>{comp['corporate_id']}", subtitle_style),
-                Paragraph(f"<font size=13 color='#0B2545'><b>PAYSLIP</b></font><br/><font size=9 color='#134074'><b>Period: {period['period_start']} to {period['period_end']}</b></font><br/>Run ID: {period['run_id']}<br/>Pay Date: {period['pay_date']}", cell_right_regular)
+                Paragraph(
+                    f"<b>{company['name']}</b><br/>"
+                    f"{company['tagline']}<br/>"
+                    f"{company['address']}<br/>"
+                    f"{company['corporate_id']}",
+                    style_subtitle
+                ),
+                Paragraph(
+                    f"<font size=13 color='#0B2545'><b>OFFICIAL PAYSLIP</b></font><br/>"
+                    f"<font size=9 color='#134074'><b>Period: {pay_period['period_start']} to {pay_period['period_end']}</b></font><br/>"
+                    f"Payroll Run ID: {pay_period['run_id']}<br/>"
+                    f"Disbursement Date: {pay_period['pay_date']}",
+                    style_cell_right_regular
+                )
             ]
         ]
-        header_table = Table(header_data, colWidths=[330, 205])
+        header_table = Table(header_content, colWidths=[330, 205])
         header_table.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-            ('LINEBELOW', (0, 0), (-1, -1), 1.5, primary_color)
+            ('LINEBELOW', (0, 0), (-1, -1), 1.5, color_navy_deep)
         ]))
-        elements.append(header_table)
-        elements.append(Spacer(1, 10))
+        flowable_elements.append(header_table)
+        flowable_elements.append(Spacer(1, 10))
 
-        # ----------------------------------------------------------------------
-        # 2. Employee Profile & Attendance Matrix
-        # ----------------------------------------------------------------------
-        att = payslip_data["attendance"]
-        emp_table_data = [
+        # ======================================================================
+        # 2. Employee Profile & Monthly Attendance Summary Matrix
+        # ======================================================================
+        attendance = payslip_data["attendance"]
+        employee_matrix_data = [
             [
-                Paragraph("<b>Employee ID</b>", cell_bold), Paragraph(emp["employee_id"], cell_regular),
-                Paragraph("<b>Department</b>", cell_bold), Paragraph(emp["department"], cell_regular),
+                Paragraph("<b>Employee ID</b>", style_cell_bold),
+                Paragraph(employee["employee_id"], style_cell_regular),
+                Paragraph("<b>Department</b>", style_cell_bold),
+                Paragraph(employee["department"], style_cell_regular),
             ],
             [
-                Paragraph("<b>Employee Name</b>", cell_bold), Paragraph(emp["name"], cell_regular),
-                Paragraph("<b>Designation</b>", cell_bold), Paragraph(emp["designation"], cell_regular),
+                Paragraph("<b>Employee Name</b>", style_cell_bold),
+                Paragraph(employee["name"], style_cell_regular),
+                Paragraph("<b>Designation</b>", style_cell_bold),
+                Paragraph(employee["designation"], style_cell_regular),
             ],
             [
-                Paragraph("<b>PAN Number</b>", cell_bold), Paragraph(emp["pan"], cell_regular),
-                Paragraph("<b>Date of Joining</b>", cell_bold), Paragraph(emp["joining_date"], cell_regular),
+                Paragraph("<b>PAN Number</b>", style_cell_bold),
+                Paragraph(employee["pan"], style_cell_regular),
+                Paragraph("<b>Date of Joining</b>", style_cell_bold),
+                Paragraph(employee["joining_date"], style_cell_regular),
             ],
             [
-                Paragraph("<b>Bank Account</b>", cell_bold), Paragraph(emp["bank_account"], cell_regular),
-                Paragraph("<b>Calendar / Payable Days</b>", cell_bold), Paragraph(f"{att['calendar_days']} / {att['payable_days']:.1f} days", cell_regular),
+                Paragraph("<b>Bank Account</b>", style_cell_bold),
+                Paragraph(employee["bank_account"], style_cell_regular),
+                Paragraph("<b>Calendar / Payable Days</b>", style_cell_bold),
+                Paragraph(f"{attendance['calendar_days']} / {attendance['payable_days']:.1f} days", style_cell_regular),
             ],
             [
-                Paragraph("<b>Employment Type</b>", cell_bold), Paragraph(emp["employment_type"], cell_regular),
-                Paragraph("<b>LOP / OT Hours</b>", cell_bold), Paragraph(f"{att['lop_days']:.1f} days / {att['overtime_hours']:.1f} hrs", cell_regular),
+                Paragraph("<b>Employment Type</b>", style_cell_bold),
+                Paragraph(employee["employment_type"], style_cell_regular),
+                Paragraph("<b>LOP / OT Hours</b>", style_cell_bold),
+                Paragraph(f"{attendance['lop_days']:.1f} days / {attendance['overtime_hours']:.1f} hrs", style_cell_regular),
             ]
         ]
-        emp_table = Table(emp_table_data, colWidths=[90, 175, 110, 160])
-        emp_table.setStyle(TableStyle([
+        employee_table = Table(employee_matrix_data, colWidths=[90, 175, 110, 160])
+        employee_table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor("#F8F9FA")),
             ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CED4DA")),
             ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#E9ECEF")),
             ('TOPPADDING', (0, 0), (-1, -1), 3),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ]))
-        elements.append(emp_table)
-        elements.append(Spacer(1, 12))
+        flowable_elements.append(employee_table)
+        flowable_elements.append(Spacer(1, 12))
 
-        # ----------------------------------------------------------------------
-        # 3. Two-Column Breakdown: Earnings vs Deductions
-        # ----------------------------------------------------------------------
-        earn_fmt = payslip_data["earnings"]["formatted"]
-        ded_fmt = payslip_data["deductions"]["formatted"]
+        # ======================================================================
+        # 3. Two-Column Itemized Breakdown: Earnings vs Deductions
+        # ======================================================================
+        earnings_formatted = payslip_data["earnings"]["formatted"]
+        deductions_formatted = payslip_data["deductions"]["formatted"]
 
-        earn_rows = [
-            ("Basic Salary", earn_fmt["basic"]),
-            ("House Rent Allowance (HRA)", earn_fmt["hra"]),
-            ("Conveyance Allowance", earn_fmt["conveyance"]),
-            ("Medical Allowance", earn_fmt["medical"]),
-            ("Special Allowance", earn_fmt["special_allowance"]),
-            ("Overtime Pay", earn_fmt["overtime_pay"]),
-            ("Performance Bonus / Variable", earn_fmt["variable_pay"]),
+        itemized_earnings = [
+            ("Basic Salary", earnings_formatted["basic"]),
+            ("House Rent Allowance (HRA)", earnings_formatted["hra"]),
+            ("Conveyance Allowance", earnings_formatted["conveyance"]),
+            ("Medical Allowance", earnings_formatted["medical"]),
+            ("Special Allowance", earnings_formatted["special_allowance"]),
+            ("Overtime Pay", earnings_formatted["overtime_pay"]),
+            ("Performance Bonus / Variable Pay", earnings_formatted["variable_pay"]),
         ]
 
-        ded_rows = [
-            ("Provident Fund (PF)", ded_fmt["pf_employee"]),
-            ("Employee State Insurance (ESI)", ded_fmt["esi_employee"]),
-            ("Professional Tax (PT)", ded_fmt["professional_tax"]),
-            ("Tax Deducted at Source (TDS)", ded_fmt["tds"]),
-            ("Other Deductions / LOP", ded_fmt["other_deductions"]),
+        itemized_deductions = [
+            ("Provident Fund (PF)", deductions_formatted["pf_employee"]),
+            ("Employee State Insurance (ESI)", deductions_formatted["esi_employee"]),
+            ("Professional Tax (PT)", deductions_formatted["professional_tax"]),
+            ("Tax Deducted at Source (TDS)", deductions_formatted["tds"]),
+            ("Other Statutory / LOP Deductions", deductions_formatted["other_deductions"]),
             ("", ""),
             ("", ""),
         ]
 
-        breakdown_data = [
+        breakdown_table_data = [
             [
-                Paragraph("<b>EARNINGS</b>", section_heading),
-                Paragraph("<b>AMOUNT (INR)</b>", cell_right_bold),
-                Paragraph("<b>DEDUCTIONS</b>", section_heading),
-                Paragraph("<b>AMOUNT (INR)</b>", cell_right_bold),
+                Paragraph("<b>EARNINGS COMPONENT</b>", style_section_heading),
+                Paragraph("<b>AMOUNT (INR)</b>", style_cell_right_bold),
+                Paragraph("<b>DEDUCTIONS COMPONENT</b>", style_section_heading),
+                Paragraph("<b>AMOUNT (INR)</b>", style_cell_right_bold),
             ]
         ]
 
-        for i in range(len(earn_rows)):
-            e_name, e_val = earn_rows[i]
-            d_name, d_val = ded_rows[i]
-            breakdown_data.append([
-                Paragraph(e_name, cell_regular),
-                Paragraph(e_val, cell_right_regular) if e_val else Paragraph("", cell_regular),
-                Paragraph(d_name, cell_regular),
-                Paragraph(d_val, cell_right_regular) if d_val else Paragraph("", cell_regular),
+        for index in range(len(itemized_earnings)):
+            earn_title, earn_amount = itemized_earnings[index]
+            ded_title, ded_amount = itemized_deductions[index]
+            breakdown_table_data.append([
+                Paragraph(earn_title, style_cell_regular),
+                Paragraph(earn_amount, style_cell_right_regular) if earn_amount else Paragraph("", style_cell_regular),
+                Paragraph(ded_title, style_cell_regular),
+                Paragraph(ded_amount, style_cell_right_regular) if ded_amount else Paragraph("", style_cell_regular),
             ])
 
-        # Totals Row
-        breakdown_data.append([
-            Paragraph("<b>Total Gross Pay</b>", cell_bold),
-            Paragraph(f"<b>{earn_fmt['gross_pay']}</b>", cell_right_bold),
-            Paragraph("<b>Total Deductions</b>", cell_bold),
-            Paragraph(f"<b>{ded_fmt['total_deductions']}</b>", cell_right_bold),
+        # Summary Totals Row
+        breakdown_table_data.append([
+            Paragraph("<b>Total Gross Earnings</b>", style_cell_bold),
+            Paragraph(f"<b>{earnings_formatted['gross_pay']}</b>", style_cell_right_bold),
+            Paragraph("<b>Total Deductions</b>", style_cell_bold),
+            Paragraph(f"<b>{deductions_formatted['total_deductions']}</b>", style_cell_right_bold),
         ])
 
-        breakdown_table = Table(breakdown_data, colWidths=[180, 85, 185, 85])
+        breakdown_table = Table(breakdown_table_data, colWidths=[180, 85, 185, 85])
         breakdown_table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (1, 0), colors.HexColor("#E3EBF6")),
             ('BACKGROUND', (2, 0), (3, 0), colors.HexColor("#FDE8E8")),
-            ('LINEBELOW', (0, 0), (-1, 0), 1, primary_color),
+            ('LINEBELOW', (0, 0), (-1, 0), 1, color_navy_deep),
             ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CED4DA")),
             ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#E9ECEF")),
             ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor("#EDF2F7")),
             ('TOPPADDING', (0, 0), (-1, -1), 4),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
         ]))
-        elements.append(breakdown_table)
-        elements.append(Spacer(1, 14))
+        flowable_elements.append(breakdown_table)
+        flowable_elements.append(Spacer(1, 14))
 
-        # ----------------------------------------------------------------------
+        # ======================================================================
         # 4. Highlighted Banner: Net Pay (Most visible element on page)
-        # ----------------------------------------------------------------------
-        net_pay_data = [
+        # ======================================================================
+        net_pay_banner_data = [
             [
-                Paragraph("TAKE-HOME PAY (NET SALARY TRANSFERRED)", net_pay_title)
+                Paragraph("NET SALARY TRANSFERRED (TAKE-HOME PAY)", style_net_pay_title)
             ],
             [
-                Paragraph(f"{payslip_data['net_pay_formatted']}", net_pay_number)
+                Paragraph(f"{payslip_data['net_pay_formatted']}", style_net_pay_number)
             ]
         ]
-        net_pay_table = Table(net_pay_data, colWidths=[535])
-        net_pay_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), highlight_bg),
-            ('BOX', (0, 0), (-1, -1), 1.5, colors.HexColor("#2D6A4F")),
+        net_pay_banner_table = Table(net_pay_banner_data, colWidths=[535])
+        net_pay_banner_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), color_green_bg),
+            ('BOX', (0, 0), (-1, -1), 1.5, color_green_banner),
             ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
             ('TOPPADDING', (0, 0), (-1, -1), 6),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
         ]))
-        elements.append(KeepTogether(net_pay_table))
-        elements.append(Spacer(1, 14))
+        flowable_elements.append(KeepTogether(net_pay_banner_table))
+        flowable_elements.append(Spacer(1, 14))
 
-        # ----------------------------------------------------------------------
-        # 5. Sign-off / Confidentiality Notice
-        # ----------------------------------------------------------------------
-        footer_note = Paragraph(
-            "<i>Note: This is a system-generated document and requires no physical signature. "
-            "Private & Confidential. Generated by LedgerForge Payroll Engine v1.0.</i>",
-            subtitle_style
+        # ======================================================================
+        # 5. Sign-off and Confidentiality Disclaimer
+        # ======================================================================
+        disclaimer_paragraph = Paragraph(
+            "<i>Note: This is an authentic system-generated payslip issued by LedgerForge Payroll Engine v1.0. "
+            "Private & Confidential. No physical signature is required.</i>",
+            style_subtitle
         )
-        elements.append(footer_note)
+        flowable_elements.append(disclaimer_paragraph)
 
-        # Build PDF document
-        doc.build(elements)
-        pdf_bytes = buffer.getvalue()
-        buffer.close()
+        # Build PDF into binary stream
+        pdf_document.build(flowable_elements)
+        pdf_bytes = memory_buffer.getvalue()
+        memory_buffer.close()
 
-        # If disk path provided, save to disk
+        # If a file path was designated, save to filesystem
         if output_file_path:
-            out_p = Path(output_file_path)
-            out_p.parent.mkdir(parents=True, exist_ok=True)
-            with open(out_p, "wb") as f:
-                f.write(pdf_bytes)
+            target_path = Path(output_file_path)
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(target_path, "wb") as output_file:
+                output_file.write(pdf_bytes)
 
         return pdf_bytes

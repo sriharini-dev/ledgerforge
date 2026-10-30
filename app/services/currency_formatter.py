@@ -1,69 +1,115 @@
 """
-Indian Currency Formatter Module (Task 8: LF-08)
-================================================
-Formats monetary values using the Indian numbering system:
-Example:
-    123456.78   -> "1,23,456.78"
-    10000000.00 -> "1,00,00,000.00"
-    500.00      -> "500.00"
-    -12345.50   -> "-12,345.50"
-    0.00        -> "0.00"
+================================================================================
+LEDGERFORGE PAYROLL SYSTEM — TASK 8: DOCUMENT & PAYSLIP ENGINE
+================================================================================
+Module: currency_formatter.py
+Author: Sriharini
+Description:
+    Provides robust, bank-grade currency formatting adhering strictly to the
+    Indian Numbering System (Lakhs and Crores grouping).
+
+Rules of Indian Number Formatting:
+    1. The lowest three digits (hundreds, tens, units) form the first group
+       and are separated by a comma (e.g., 456).
+    2. All subsequent digits to the left (thousands, lakhs, crores) are grouped
+       in pairs of two (e.g., 12,34,456.00).
+    3. Fractional parts (Paisa) are strictly rounded to two decimal places
+       using ROUND_HALF_UP arithmetic (no floating-point truncation).
+    4. Negative numbers preserve standard unary minus sign (e.g., -₹ 1,234.50).
+================================================================================
 """
 
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Union
+from typing import Union, Optional
 
 
 def format_indian_currency(
-    amount: Union[Decimal, float, int, str],
+    amount: Union[Decimal, float, int, str, None],
     include_symbol: bool = True,
-    symbol: str = "₹"
+    currency_symbol: str = "₹"
 ) -> str:
     """
-    Formats a given amount into Indian currency format with comma separation
-    for hundreds, thousands, lakhs, and crores.
+    Format any numeric or string monetary value into the official Indian currency representation.
 
-    Rule:
-    - The last three digits (hundreds) are separated by a comma.
-    - Subsequent digits to the left are separated in groups of two (lakhs, crores).
-    - Decimal part is rounded to exactly two decimal places (ROUND_HALF_UP).
+    Parameters:
+    -----------
+    amount : Union[Decimal, float, int, str, None]
+        The monetary figure to format. Safe against None, floats, strings, and Decimals.
+    include_symbol : bool, optional
+        Whether to prefix the result with the currency symbol (default: True).
+    currency_symbol : str, optional
+        The currency symbol to use (default: '₹').
+
+    Returns:
+    --------
+    str
+        Formatted string, e.g., '₹ 1,23,456.78' or '1,23,456.78'.
+
+    Examples:
+    ---------
+    >>> format_indian_currency(123456.78)
+    '₹ 1,23,456.78'
+    >>> format_indian_currency("10000000.00")
+    '₹ 1,00,00,000.00'
+    >>> format_indian_currency(500, include_symbol=False)
+    '500.00'
     """
-    if amount is None:
-        amount = Decimal("0.00")
-    elif not isinstance(amount, Decimal):
-        amount = Decimal(str(amount))
-
-    # Round to exactly 2 decimal places
-    amount = amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-    # Check for negative amounts
-    is_negative = amount < 0
-    abs_amount = abs(amount)
-
-    # Split integer and decimal parts
-    parts = f"{abs_amount:.2f}".split(".")
-    integer_part = parts[0]
-    decimal_part = parts[1]
-
-    # Format integer part in Indian numbering style
-    if len(integer_part) <= 3:
-        formatted_int = integer_part
+    # --------------------------------------------------------------------------
+    # Step 1: Defensive Sanitization & Decimal Conversion
+    # --------------------------------------------------------------------------
+    if amount is None or str(amount).strip() == "":
+        decimal_amount = Decimal("0.00")
+    elif isinstance(amount, Decimal):
+        decimal_amount = amount
     else:
-        # Last 3 digits (hundreds)
-        last_three = integer_part[-3:]
-        # Remaining digits before hundreds
-        remaining = integer_part[:-3]
-        
-        # Group remaining digits by 2 from right to left
-        groups = []
-        while remaining:
-            groups.insert(0, remaining[-2:])
-            remaining = remaining[:-2]
-            
-        formatted_int = ",".join(groups) + "," + last_three
+        # Convert safely from int, float, or numeric string
+        decimal_amount = Decimal(str(amount).strip())
 
-    formatted_number = f"{'-' if is_negative else ''}{formatted_int}.{decimal_part}"
+    # --------------------------------------------------------------------------
+    # Step 2: Commercial Rounding to 2 Decimal Places (Half-Up)
+    # --------------------------------------------------------------------------
+    two_decimal_places = Decimal("0.01")
+    rounded_amount = decimal_amount.quantize(two_decimal_places, rounding=ROUND_HALF_UP)
+
+    # --------------------------------------------------------------------------
+    # Step 3: Handle Sign (Positive vs Negative)
+    # --------------------------------------------------------------------------
+    is_negative = rounded_amount < 0
+    absolute_amount = abs(rounded_amount)
+
+    # Split into integer portion and decimal fraction
+    formatted_string = f"{absolute_amount:.2f}"
+    integer_part, decimal_part = formatted_string.split(".")
+
+    # --------------------------------------------------------------------------
+    # Step 4: Indian Grouping Algorithm
+    # --------------------------------------------------------------------------
+    # If the integer part has 3 or fewer digits, no thousands separator is needed
+    if len(integer_part) <= 3:
+        formatted_integer_part = integer_part
+    else:
+        # Take the rightmost 3 digits (Hundreds group)
+        hundreds_group = integer_part[-3:]
+        
+        # Take all remaining digits to the left (Thousands, Lakhs, Crores)
+        remaining_higher_digits = integer_part[:-3]
+        
+        # Group the remaining digits into 2-digit pairs from right to left
+        two_digit_groups = []
+        while remaining_higher_digits:
+            two_digit_groups.insert(0, remaining_higher_digits[-2:])
+            remaining_higher_digits = remaining_higher_digits[:-2]
+            
+        # Join the two-digit groups with commas and append the hundreds group
+        formatted_integer_part = f"{','.join(two_digit_groups)},{hundreds_group}"
+
+    # --------------------------------------------------------------------------
+    # Step 5: Final Assembly with Optional Prefix Symbol
+    # --------------------------------------------------------------------------
+    sign_prefix = "-" if is_negative else ""
+    formatted_numeric_value = f"{sign_prefix}{formatted_integer_part}.{decimal_part}"
 
     if include_symbol:
-        return f"{symbol} {formatted_number}"
-    return formatted_number
+        return f"{currency_symbol} {formatted_numeric_value}"
+    
+    return formatted_numeric_value
