@@ -23,6 +23,7 @@ from app.routers.employees import employees_router
 from app.routers.salary import salary_router
 from app.routers.attendance import attendance_router
 from app.routers.leaves import leaves_router
+from app.routers.payslips import router as payslips_router
 
 # FastAPI application initialization
 app = FastAPI(
@@ -36,6 +37,7 @@ app.include_router(employees_router)
 app.include_router(salary_router)
 app.include_router(attendance_router)
 app.include_router(leaves_router)
+app.include_router(payslips_router)
 
 
 @app.get("/health", tags=["System"])
