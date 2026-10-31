@@ -1,23 +1,3 @@
-"""
-================================================================================
-LEDGERFORGE PAYROLL SYSTEM — TASK 8: DOCUMENT & PAYSLIP ENGINE
-================================================================================
-Module: currency_formatter.py
-Author: Sriharini
-Description:
-    Provides robust, bank-grade currency formatting adhering strictly to the
-    Indian Numbering System (Lakhs and Crores grouping).
-
-Rules of Indian Number Formatting:
-    1. The lowest three digits (hundreds, tens, units) form the first group
-       and are separated by a comma (e.g., 456).
-    2. All subsequent digits to the left (thousands, lakhs, crores) are grouped
-       in pairs of two (e.g., 12,34,456.00).
-    3. Fractional parts (Paisa) are strictly rounded to two decimal places
-       using ROUND_HALF_UP arithmetic (no floating-point truncation).
-    4. Negative numbers preserve standard unary minus sign (e.g., -₹ 1,234.50).
-================================================================================
-"""
 
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Union, Optional
@@ -28,32 +8,6 @@ def format_indian_currency(
     include_symbol: bool = True,
     currency_symbol: str = "₹"
 ) -> str:
-    """
-    Format any numeric or string monetary value into the official Indian currency representation.
-
-    Parameters:
-    -----------
-    amount : Union[Decimal, float, int, str, None]
-        The monetary figure to format. Safe against None, floats, strings, and Decimals.
-    include_symbol : bool, optional
-        Whether to prefix the result with the currency symbol (default: True).
-    currency_symbol : str, optional
-        The currency symbol to use (default: '₹').
-
-    Returns:
-    --------
-    str
-        Formatted string, e.g., '₹ 1,23,456.78' or '1,23,456.78'.
-
-    Examples:
-    ---------
-    >>> format_indian_currency(123456.78)
-    '₹ 1,23,456.78'
-    >>> format_indian_currency("10000000.00")
-    '₹ 1,00,00,000.00'
-    >>> format_indian_currency(500, include_symbol=False)
-    '500.00'
-    """
     if amount is None or str(amount).strip() == "":
         decimal_amount = Decimal("0.00")
     elif isinstance(amount, Decimal):

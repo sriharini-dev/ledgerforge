@@ -1,18 +1,3 @@
-"""
-================================================================================
-LEDGERFORGE PAYROLL SYSTEM — TASK 8: DOCUMENT & PAYSLIP ENGINE
-================================================================================
-Module: payslip_service.py
-Author: Sriharini
-Description:
-    Core service responsible for:
-    1. Aggregating raw calculation engine outputs with employee profile and
-       attendance records for any given (employee_id, run_id).
-    2. Structuring verified compensation figures into standard DTO dictionaries.
-    3. Rendering publication-quality, A4-sized PDF payslips with high visual clarity,
-       prominent Net Pay typography, and Indian currency notations.
-================================================================================
-"""
 
 import os
 from pathlib import Path
@@ -40,29 +25,12 @@ DEFAULT_PAYSLIP_DIR = Path("data/output/payslips")
 
 
 class PayslipService:
-    """
-    Enterprise Payslip Generation and Data Aggregation Service.
-    
-    Guarantees:
-    -----------
-    1. Direct Engine Precision: No figures are hardcoded or manually retyped.
-       Figures are extracted directly from the verified calculation engine results.
-    2. Visual Hierarchy: Net Pay is styled with the largest font size and enclosed
-       in an eye-catching highlight box to optimize employee readability.
-    3. Indian Localization: All amounts are formatted in Lakhs/Crores convention.
-    """
 
     def __init__(self, data_directory: Optional[Path] = None):
-        """
-        Initialize the Payslip Service and load reference CSV datasets into memory.
-        """
         self.data_directory = data_directory or CANONICAL_DATA_DIR
         self._load_reference_tables()
 
     def _load_reference_tables(self) -> None:
-        """
-        Load and index reference datasets for fast O(1) in-memory lookups.
-        """
         self.payroll_items_df = pd.read_csv(self.data_directory / "payroll_items.csv")
         self.payroll_runs_df = pd.read_csv(self.data_directory / "payroll_runs.csv")
         self.employees_df = pd.read_csv(self.data_directory / "employees.csv")
@@ -75,21 +43,6 @@ class PayslipService:
         self.run_lookup = self.payroll_runs_df.set_index("run_id").to_dict(orient="index")
 
     def get_payslip_data(self, employee_id: str, run_id: str) -> Optional[Dict[str, Any]]:
-        """
-        Fetch and construct the complete payslip data bundle for an employee.
-
-        Parameters:
-        -----------
-        employee_id : str
-            The unique identifier of the employee (e.g. 'EMP-0002').
-        run_id : str
-            The specific payroll execution identifier (e.g. 'PR-2025-04').
-
-        Returns:
-        --------
-        Optional[Dict[str, Any]]
-            Structured dictionary with all compensation items, or None if not found.
-        """
         matched_records = self.payroll_items_df[
             (self.payroll_items_df["employee_id"] == employee_id) &
             (self.payroll_items_df["run_id"] == run_id)
@@ -204,11 +157,6 @@ class PayslipService:
         payslip_data: Dict[str, Any],
         output_file_path: Optional[Union[str, Path]] = None
     ) -> bytes:
-        """
-        Render an A4 printable PDF document from structured payslip data.
-        Refined modern executive layout with elegant typography, clear card hierarchy,
-        Indian currency formatting, and prominent Net Pay highlight.
-        """
         memory_buffer = BytesIO()
         pdf_document = SimpleDocTemplate(
             memory_buffer,

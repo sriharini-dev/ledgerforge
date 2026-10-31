@@ -1,9 +1,3 @@
-"""
-SalaryRevision SQLAlchemy ORM Model.
-Phase 2: Database models for salary structure and revisions.
-
-Tracks employee compensation adjustments (promotions, increments, joins).
-"""
 
 from datetime import date
 from decimal import Decimal
@@ -15,21 +9,6 @@ from app.database import Base
 
 
 class SalaryRevision(Base):
-    """
-    SQLAlchemy ORM model representing salary revision events for employees.
-
-    Attributes:
-        revision_id: Unique revision identifier (e.g. 'SR-00001').
-        employee_id: Identifier of the employee receiving the revision.
-        effective_from: Date when the new salary terms take effect.
-        revision_reason: Reason for change (e.g. 'Joining', 'Annual Increment', 'Promotion').
-        previous_annual_fixed: Previous annual compensation total before this change.
-        new_annual_fixed: Updated annual fixed compensation total.
-        pct_change: Percentage increment or change.
-        role_id_after: Role identifier associated with this compensation revision.
-        approved_by: User or manager identifier who authorized this revision.
-        created_at: Audit date when this revision entry was created.
-    """
 
     __tablename__ = "salary_revisions"
 

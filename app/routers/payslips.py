@@ -1,29 +1,3 @@
-"""
-================================================================================
-LEDGERFORGE PAYROLL SYSTEM — TASK 8: DOCUMENT & PAYSLIP ENGINE
-================================================================================
-Module: payslips.py (FastAPI Router)
-Author: Sriharini
-Description:
-    Exposes endpoints for viewing structured payslip data and downloading
-    A4 PDF documents with strict role-based and ownership-based authorization.
-
-Endpoints:
-    GET /payslips/{employee_id}/{run_id}
-        - format="json": Returns clean structured compensation figures.
-        - format="pdf" : Downloads the printable, executive PDF document.
-
-Security Rules (Ownership Access Control):
-    1. Authenticated Identity: Caller MUST present their employee ID via X-User-Id header.
-       Failure to do so raises HTTP 401 Unauthorized.
-    2. Global Roles: Users with role 'hr', 'admin', 'payroll_admin', or 'super_admin'
-       are granted unrestricted access to any employee's payslip.
-    3. Self-Access: Standard employees are strictly restricted to their OWN payslip
-       (caller ID must match the path parameter employee_id).
-    4. Stranger Refusal: Any unauthorized stranger attempting to query another
-       employee's payslip is REFUSED immediately with HTTP 403 Forbidden.
-================================================================================
-"""
 
 from pathlib import Path
 from typing import Optional, Dict, Any
@@ -58,15 +32,6 @@ def verify_payslip_access(
         description="Role assigned to the caller (e.g., 'employee', 'hr', 'admin')"
     )
 ) -> bool:
-    """
-    Dependency verifying that the caller has legitimate authority to inspect
-    the requested employee's salary and deduction records.
-
-    Raises:
-    -------
-    HTTPException(401): If no caller identity header was provided.
-    HTTPException(403): If the caller is an unauthorized stranger.
-    """
     if not x_user_id or not x_user_id.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -109,9 +74,6 @@ def get_payslip(
     ),
     is_authorized: bool = Depends(verify_payslip_access)
 ):
-    """
-    Handle payslip retrieval requests with strict ownership validation.
-    """
     payslip_data = payslip_service.get_payslip_data(employee_id=employee_id, run_id=run_id)
     if not payslip_data:
         raise HTTPException(

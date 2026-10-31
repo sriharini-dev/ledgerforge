@@ -1,7 +1,3 @@
-"""
-FastAPI Router for Employee Salary and Compensation Management.
-Task 5_05: Endpoints for current salary structure, historical revisions, and revision submission.
-"""
 
 from datetime import date
 from typing import List, Optional

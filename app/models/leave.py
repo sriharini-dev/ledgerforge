@@ -1,12 +1,3 @@
-"""
-Leave Management SQLAlchemy ORM Models.
-Phase 2: Database models for attendance and leave tracking.
-
-Includes:
-1. LeaveType: Master leave catalogue (Casual, Sick, Earned Leave quotas & rules).
-2. LeaveBalance: Real-time balances and usage tracking per employee and financial year.
-3. LeaveRequest: Leave applications, workflow statuses (PENDING, APPROVED, REJECTED), and approvals.
-"""
 
 from datetime import date
 from decimal import Decimal
@@ -18,19 +9,6 @@ from app.database import Base
 
 
 class LeaveType(Base):
-    """
-    SQLAlchemy ORM model representing master leave types and entitlement rules.
-
-    Attributes:
-        leave_type_code: Unique code for the leave type (e.g. 'CL', 'SL', 'EL').
-        leave_type_name: Full descriptive name (e.g. 'Casual Leave', 'Sick Leave').
-        pay_type: Compensation classification ('PAID', 'UNPAID', 'PARTIALLY_PAID').
-        annual_quota_days: Standard annual allocation granted per financial year.
-        prorated_for_joiners: Indicates whether mid-year joiners receive prorated quota ('True'/'False').
-        carry_forward_allowed: Indicates whether unused balance carries forward to the next year ('True'/'False').
-        max_carry_forward_days: Maximum carryover days allowed into the following financial year.
-        policy_note: Detailed HR policy guidance regarding eligibility and proofs.
-    """
 
     __tablename__ = "leave_types"
 
@@ -83,12 +61,10 @@ class LeaveType(Base):
 
     @property
     def is_paid(self) -> bool:
-        """Return True if this leave type is fully paid."""
         return self.pay_type.upper() == "PAID"
 
     @property
     def can_carry_forward(self) -> bool:
-        """Return True if carry forward is allowed under policy."""
         return str(self.carry_forward_allowed).strip().lower() in ("true", "1", "yes", "y")
 
     def __repr__(self) -> str:
@@ -103,24 +79,6 @@ class LeaveType(Base):
 
 
 class LeaveBalance(Base):
-    """
-    SQLAlchemy ORM model representing annual leave balances and consumption for an employee.
-
-    Attributes:
-        id: Auto-increment primary key for the ledger entry.
-        employee_id: Foreign key referencing employees.employee_id.
-        as_of_date: Date as of which these balances were snapshot or calculated.
-        financial_year: Target financial year string (e.g. 'FY2026-27').
-        cl_entitlement: Total Casual Leave days credited for the year.
-        cl_used: Casual Leave days taken so far.
-        cl_balance: Remaining available Casual Leave days.
-        sl_entitlement: Total Sick Leave days credited for the year.
-        sl_used: Sick Leave days taken so far.
-        sl_balance: Remaining available Sick Leave days.
-        el_used_fy: Earned / Privilege Leave days used in the current financial year.
-        el_balance: Current available Earned Leave balance.
-        pending_days: Total days currently locked in pending leave approval requests.
-    """
 
     __tablename__ = "leave_balances"
 
@@ -207,7 +165,6 @@ class LeaveBalance(Base):
 
     @property
     def total_available_paid_leave(self) -> Decimal:
-        """Calculate the sum of all remaining Casual, Sick, and Earned Leave balances."""
         return self.cl_balance + self.sl_balance + self.el_balance
 
     def __repr__(self) -> str:
@@ -224,22 +181,6 @@ class LeaveBalance(Base):
 
 
 class LeaveRequest(Base):
-    """
-    SQLAlchemy ORM model representing formal leave applications submitted by employees.
-
-    Attributes:
-        leave_request_id: Unique request tracking identifier (e.g. 'LR-000137').
-        employee_id: Identifier of the applying employee.
-        leave_type_code: Foreign key referencing leave_types.leave_type_code.
-        start_date: Starting calendar date of the requested leave period (inclusive).
-        end_date: Ending calendar date of the requested leave period (inclusive).
-        days: Net working days requested (excluding weekends and public holidays).
-        reason: Justification or comments submitted by the applicant.
-        status: Current approval status ('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED').
-        applied_on: Date on which the leave request was originally submitted.
-        approver_id: Identifier of the reviewing manager / HR approver.
-        decided_on: Date on which the approver made their decision (Approved/Rejected).
-    """
 
     __tablename__ = "leave_requests"
 
@@ -317,17 +258,14 @@ class LeaveRequest(Base):
 
     @property
     def is_pending(self) -> bool:
-        """Return True if this request is waiting for decision."""
         return self.status.upper() == "PENDING"
 
     @property
     def is_approved(self) -> bool:
-        """Return True if this request has been formally approved."""
         return self.status.upper() == "APPROVED"
 
     @property
     def is_rejected(self) -> bool:
-        """Return True if this request was rejected."""
         return self.status.upper() == "REJECTED"
 
     def __repr__(self) -> str:

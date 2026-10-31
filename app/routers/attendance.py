@@ -1,7 +1,3 @@
-"""
-FastAPI Router for Attendance and Monthly Summary Endpoints.
-Phase 2 - Task 6: Time & Attendance APIs.
-"""
 
 from datetime import date
 from typing import Any, Dict, Optional
@@ -28,10 +24,6 @@ def get_monthly_attendance_summary(
     ),
     database_session: Session = Depends(get_database_session),
 ) -> Dict[str, Any]:
-    """
-    Retrieves the monthly attendance and payroll summary for a specific employee.
-    Includes days present, WFH, absent, late count, overtime hours, and missing checkouts.
-    """
     try:
         summary_result = monthly_summary(
             employee_id=employee_id,

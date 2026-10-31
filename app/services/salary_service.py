@@ -1,10 +1,3 @@
-"""
-Salary Service Module for LedgerForge.
-Tasks 5_03 & 5_04: Core Salary Calculation, Structure Retrieval, and Revision Engine.
-
-This module provides enterprise-grade, highly readable, and verbose functions
-for effective-dated salary structure querying and atomic salary revisions.
-"""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -23,21 +16,6 @@ def get_structure(
     as_of_date: date,
     database_session: Session,
 ) -> List[SalaryStructure]:
-    """
-    Retrieves the active salary structure breakdown for an employee on a given calendar date.
-
-    Effective-dating logic:
-        A salary structure entry is active on `as_of_date` if:
-        effective_from <= as_of_date AND (effective_to IS NULL OR effective_to >= as_of_date)
-
-    Args:
-        employee_id: Unique identifier of the employee (e.g. 'EMP-0001').
-        as_of_date: Calendar date to query effective compensation for.
-        database_session: Active SQLAlchemy database session.
-
-    Returns:
-        List of SalaryStructure instances active as of that date.
-    """
     sanitized_employee_id: str = employee_id.strip()
 
     structure_query = (
@@ -62,9 +40,6 @@ def get_structure(
 def calculate_structure_summary(
     structures: List[SalaryStructure],
 ) -> Dict[str, Any]:
-    """
-    Computes earnings, deductions, and net compensation summary from a list of salary structures.
-    """
     total_earnings: Decimal = Decimal("0.00")
     total_deductions: Decimal = Decimal("0.00")
     total_employer_contributions: Decimal = Decimal("0.00")
@@ -118,27 +93,6 @@ def revise_salary(
     role_id_after: Optional[str] = None,
     custom_component_allocations: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """
-    Executes a salary revision for an employee:
-    1. Locates existing active salary structures and closes them (sets effective_to = effective_from - 1 day).
-    2. Calculates previous annual fixed and percentage change.
-    3. Generates new SalaryRevision record.
-    4. Creates new SalaryStructure component entries beginning on `effective_from`.
-
-    Args:
-        employee_id: Unique employee ID.
-        new_annual_fixed: Revised annual fixed salary total.
-        effective_from: Date new salary takes effect.
-        revision_reason: Reason string (e.g. 'Annual Increment', 'Promotion').
-        database_session: SQLAlchemy session.
-        approved_by: Optional approver identifier.
-        role_id_after: Optional new role identifier.
-        custom_component_allocations: Optional explicit component list with 'component_id' and 'monthly_amount'.
-            If not provided, standard default enterprise distribution (Basic 40%, HRA 50% of Basic, etc.) is applied.
-
-    Returns:
-        Dict with revision details and newly created salary structures.
-    """
     employee = database_session.get(Employee, employee_id)
     if not employee:
         raise ValueError(f"Employee with ID {employee_id} does not exist.")

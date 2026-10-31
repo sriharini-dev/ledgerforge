@@ -1,7 +1,3 @@
-"""
-Pydantic Schemas for Salary and Compensation Endpoints.
-Task 5_05: Schemas for current salary structures, history, and revisions.
-"""
 
 from datetime import date
 from decimal import Decimal
@@ -10,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class SalaryComponentItemResponse(BaseModel):
-    """Schema representing an individual salary component breakdown line."""
     model_config = ConfigDict(from_attributes=True)
 
     structure_id: str = Field(description="Unique salary structure entry ID")
@@ -24,7 +19,6 @@ class SalaryComponentItemResponse(BaseModel):
 
 
 class EmployeeSalaryStructureResponse(BaseModel):
-    """Schema representing an employee's salary structure summary as of a specific date."""
     employee_id: str = Field(description="Employee identifier")
     as_of_date: date = Field(description="Calendar query date evaluated for active compensation")
     monthly_earnings: Decimal = Field(description="Total monthly earnings before deductions")
@@ -36,7 +30,6 @@ class EmployeeSalaryStructureResponse(BaseModel):
 
 
 class SalaryRevisionHistoryItemResponse(BaseModel):
-    """Schema representing a historical salary revision milestone."""
     model_config = ConfigDict(from_attributes=True)
 
     revision_id: str = Field(description="Revision record identifier")
@@ -52,7 +45,6 @@ class SalaryRevisionHistoryItemResponse(BaseModel):
 
 
 class SalaryRevisionCreateRequest(BaseModel):
-    """Schema for requesting a new salary revision."""
     new_annual_fixed: Decimal = Field(gt=0, description="Revised annual fixed amount")
     effective_from: date = Field(description="Effective date of new structure")
     revision_reason: str = Field(description="Reason for revision (e.g. Promotion, Annual Increment)")

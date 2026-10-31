@@ -1,8 +1,3 @@
-"""
-Employee Pydantic validation and serialization schemas.
-Provides explicit data validation for incoming employee payloads
-and secure serialization models that protect sensitive fields (e.g. date of birth) in list responses.
-"""
 from datetime import date
 from decimal import Decimal
 from typing import List, Optional
@@ -11,10 +6,6 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class EmployeeCreate(BaseModel):
-    """
-    Schema for validating incoming HTTP POST payloads when creating a new employee.
-    Enforces email format validation, required fields, and default constraints.
-    """
     first_name: str = Field(
         ...,
         min_length=1,
@@ -135,10 +126,6 @@ class EmployeeCreate(BaseModel):
 
 
 class EmployeeUpdate(BaseModel):
-    """
-    Schema for validating incoming HTTP PATCH payloads when partially updating an employee.
-    All fields are completely optional so callers only transmit fields that have actually changed.
-    """
     first_name: Optional[str] = Field(
         default=None,
         min_length=1,
@@ -252,12 +239,6 @@ class EmployeeUpdate(BaseModel):
 
 
 class EmployeeListItemResponse(BaseModel):
-    """
-    Public summary schema returned by GET /employees list and search endpoints.
-    IMPORTANT PRIVACY REQUIREMENT:
-    Sensitive fields (specifically 'date_of_birth') are strictly omitted
-    to protect employee personal data privacy across general workforce listings.
-    """
     employee_id: str = Field(..., description="Unique company employee identifier (e.g. EMP-0001)")
     first_name: str = Field(..., description="Legal first name of the employee")
     last_name: str = Field(..., description="Legal last name of the employee")
@@ -278,10 +259,6 @@ class EmployeeListItemResponse(BaseModel):
 
 
 class EmployeeDetailResponse(BaseModel):
-    """
-    Complete detailed schema returned when querying a single employee via GET /employees/{id}.
-    Includes full profile attributes including date_of_birth, statutory flags, and compensation readiness.
-    """
     employee_id: str = Field(..., description="Unique company employee identifier")
     first_name: str = Field(..., description="Legal first name of the employee")
     last_name: str = Field(..., description="Legal last name of the employee")
@@ -314,10 +291,6 @@ class EmployeeDetailResponse(BaseModel):
 
 
 class PaginatedEmployeeResponse(BaseModel):
-    """
-    Standard envelope schema for paginated workforce lists returned by GET /employees.
-    Wraps employee items along with explicit pagination metadata.
-    """
     items: List[EmployeeListItemResponse] = Field(
         ...,
         description="List of employee summaries for the requested page (excludes sensitive date_of_birth)",

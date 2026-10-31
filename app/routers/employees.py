@@ -1,8 +1,3 @@
-"""
-LedgerForge Workforce Management Router.
-Module: app.routers.employees
-Purpose: Clean RESTful endpoints delegating business logic to employee_service.
-"""
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status

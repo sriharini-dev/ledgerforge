@@ -1,9 +1,3 @@
-"""
-SalaryComponent SQLAlchemy ORM Model.
-Phase 2: Database models for salary structure and revisions.
-
-Defines component types, taxability, and fixed/variable calculation indicators.
-"""
 
 from typing import List, Optional
 from sqlalchemy import Boolean, String, Text
@@ -13,17 +7,6 @@ from app.database import Base
 
 
 class SalaryComponent(Base):
-    """
-    SQLAlchemy ORM model representing salary component definitions.
-
-    Attributes:
-        component_id: Short unique identifier code (e.g. 'BASIC', 'HRA').
-        component_name: Full descriptive name of the component.
-        component_type: Component category ('EARNING', 'DEDUCTION', 'EMPLOYER_CONTRIBUTION').
-        taxable: Boolean flag indicating if the component is subject to taxation.
-        calculation_rule: Optional textual description or formula for calculation.
-        is_fixed: Boolean flag indicating if the amount is fixed or formula-derived.
-    """
 
     __tablename__ = "salary_components"
 

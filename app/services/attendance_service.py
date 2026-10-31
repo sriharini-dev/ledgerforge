@@ -1,16 +1,3 @@
-"""
-Attendance and Monthly Summary Service Module for LedgerForge.
-Phase 2 - Task 6: Time & Attendance Aggregation and Monthly Payroll Metrics.
-
-Provides enterprise-grade, readable, and verbose functions for:
-1. Core Monthly Attendance Summary: Computes verified counts of present days, WFH days,
-   absent/loss-of-pay days, unpaid half days, paid leaves, late arrivals, overtime hours,
-   and data quality flags (MISSING_CHECKOUT).
-2. Late Arrival Analysis: Identifies and tallies all days flagged with late check-in (late_flag == 'Y').
-3. Overtime Computation: Aggregates verified overtime hours accrued beyond standard shifts.
-4. Missing Checkout Audit: Tracks biometric/web punch exceptions where check-out timestamp is missing,
-   applying the company payroll resolution policy.
-"""
 
 import calendar
 from datetime import date, datetime
@@ -24,34 +11,18 @@ from app.models.attendance import Attendance
 
 
 class AttendanceServiceError(Exception):
-    """Base exception for attendance service domain errors."""
     pass
 
 
 class EmployeeNotFoundError(AttendanceServiceError):
-    """Raised when the requested employee does not exist in the database."""
     pass
 
 
 class InvalidMonthFormatError(AttendanceServiceError):
-    """Raised when the provided month string cannot be parsed into year and month."""
     pass
 
 
 def parse_month_boundaries(month_input: Union[str, date, datetime]) -> Tuple[date, date, str]:
-    """
-    Parses a month input into the first and last calendar dates of that month.
-
-    Supported Formats:
-        - String: 'YYYY-MM' (e.g. '2025-04') or 'YYYY-M' (e.g. '2025-4')
-        - Date / Datetime object: extracts year and month
-
-    Returns:
-        Tuple of (month_start_date, month_end_date, formatted_month_str)
-
-    Raises:
-        InvalidMonthFormatError: If the month format is invalid.
-    """
     if isinstance(month_input, (date, datetime)):
         year = month_input.year
         month = month_input.month
@@ -83,18 +54,6 @@ def parse_month_boundaries(month_input: Union[str, date, datetime]) -> Tuple[dat
 
 
 def extract_late_days_metrics(records: List[Attendance]) -> Dict[str, Any]:
-    """
-    Analyzes all attendance records in the month to detect late arrival exceptions.
-
-    Rule:
-        A day is classified as 'Late' if `late_flag == 'Y'`.
-        Indicates employee punched in after the shift grace threshold.
-
-    Returns:
-        Dictionary containing:
-        - late_days_count: Total number of late punches in the month.
-        - late_dates: List of dates (ISO formatted) where the employee arrived late.
-    """
     late_dates: List[str] = []
     for record in records:
         if str(record.late_flag).strip().upper() == "Y":
@@ -107,19 +66,6 @@ def extract_late_days_metrics(records: List[Attendance]) -> Dict[str, Any]:
 
 
 def extract_overtime_metrics(records: List[Attendance]) -> Dict[str, Any]:
-    """
-    Calculates cumulative overtime duration accumulated by the employee.
-
-    Rule:
-        Sum of all numeric values in `overtime_hours`.
-        Only verified hours logged beyond standard shift duration are accumulated.
-
-    Returns:
-        Dictionary containing:
-        - overtime_hours_total: Cumulative sum of overtime in hours (float).
-        - overtime_days_count: Number of shifts with positive overtime logged.
-        - overtime_dates: Dates on which overtime was performed.
-    """
     total_hours = Decimal("0.00")
     overtime_dates: List[str] = []
 
@@ -136,24 +82,6 @@ def extract_overtime_metrics(records: List[Attendance]) -> Dict[str, Any]:
 
 
 def extract_missing_checkout_metrics(records: List[Attendance]) -> Dict[str, Any]:
-    """
-    Identifies punch anomalies where an employee checked in but missed their check-out swipe.
-
-    Rule:
-        A record is flagged if `data_quality_flag == 'MISSING_CHECKOUT'` or
-        (`check_in` is recorded and `check_out` is null).
-
-    Company Resolution Policy:
-        1. Base Pay Protection: The employee is credited with standard daily presence (8.0 hours).
-        2. Overtime Prevention: Overtime is strictly locked to 0.0 until manager regularization.
-        3. Audit Trail: The anomaly is retained in audit reports for HR compliance.
-
-    Returns:
-        Dictionary containing:
-        - missing_checkout_count: Total number of missing checkouts in the month.
-        - missing_checkout_dates: List of dates affected.
-        - resolution_policy: Explicit description of payroll rule applied.
-    """
     missing_dates: List[str] = []
 
     for record in records:
@@ -180,28 +108,6 @@ def monthly_summary(
     month: Union[str, date, datetime],
     database_session: Session,
 ) -> Dict[str, Any]:
-    """
-    Computes trusted monthly attendance numbers for an employee for a given month.
-
-    Aggregates:
-        - days_present: Physically attended office (status == 'PRESENT').
-        - work_from_home: Remotely attended work (status == 'WFH').
-        - absent_days: Full days absent with loss of pay (status == 'ABSENT_LOP').
-        - half_day_unpaid: Half day unpaid absences (status == 'HALF_DAY_UNPAID').
-        - paid_leave_days: Approved paid leave days (status == 'PAID_LEAVE').
-        - late_days: Days flagged with late arrival (late_flag == 'Y').
-        - overtime_hours: Cumulative overtime hours worked (sum of overtime_hours).
-        - missing_checkout_count: Rows flagged with MISSING_CHECKOUT.
-        - loss_of_pay_days: Total loss of pay days for payroll deduction.
-
-    Args:
-        employee_id: Unique identifier of the employee (e.g. 'EMP-0002').
-        month: Target month as 'YYYY-MM' (e.g. '2025-04') or date object.
-        database_session: Active SQLAlchemy database session.
-
-    Returns:
-        Dictionary containing verified monthly attendance metrics and detailed breakdowns.
-    """
     sanitized_emp_id = employee_id.strip()
 
     employee = database_session.get(Employee, sanitized_emp_id)

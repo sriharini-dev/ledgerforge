@@ -1,8 +1,3 @@
-"""
-LedgerForge Workforce Management Service.
-Module: app.services.employee_service
-Purpose: Encapsulates database querying, pagination, search, and lifecycle operations for employees.
-"""
 
 from datetime import date
 import math
@@ -21,12 +16,6 @@ def get_employees_paginated(
     search_keyword: Optional[str] = None,
     department_id: Optional[str] = None,
 ) -> Tuple[List[Employee], int, int]:
-    """
-    Queries a paginated, searchable, and filtered slice of employees.
-
-    Returns:
-        Tuple of (employee_records, total_count, total_pages)
-    """
     filter_conditions = []
 
     if search_keyword and search_keyword.strip():
@@ -69,7 +58,6 @@ def get_employee_by_id(
     database_session: Session,
     employee_id: str,
 ) -> Optional[Employee]:
-    """Retrieves an employee record by primary key."""
     return database_session.get(Employee, employee_id.strip())
 
 
@@ -77,7 +65,6 @@ def create_employee(
     database_session: Session,
     payload: EmployeeCreate,
 ) -> Employee:
-    """Generates next employee ID and creates a new employee profile."""
     max_id_query = select(Employee.employee_id).order_by(Employee.employee_id.desc()).limit(1)
     latest_id = database_session.scalar(max_id_query)
 
@@ -108,7 +95,6 @@ def update_employee(
     employee: Employee,
     payload: EmployeeUpdate,
 ) -> Employee:
-    """Applies partial updates to an employee profile."""
     update_data = payload.model_dump(exclude_unset=True)
     for field_name, new_value in update_data.items():
         setattr(employee, field_name, new_value)
@@ -123,7 +109,6 @@ def soft_delete_employee(
     employee: Employee,
     exit_date: Optional[date] = None,
 ) -> Employee:
-    """Performs compliant soft delete setting exit_date and status to Resigned."""
     employee.employment_status = "Resigned"
     employee.exit_date = exit_date or date.today()
 
@@ -136,7 +121,6 @@ def get_employee_team(
     database_session: Session,
     manager_id: str,
 ) -> List[Employee]:
-    """Retrieves direct reporting subordinates for a manager."""
     team_query = (
         select(Employee)
         .where(

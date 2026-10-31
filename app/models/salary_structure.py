@@ -1,9 +1,3 @@
-"""
-SalaryStructure SQLAlchemy ORM Model.
-Phase 2: Database models for salary structure and revisions.
-
-Defines effective-dated component breakdowns of an employee's monthly pay.
-"""
 
 from datetime import date
 from decimal import Decimal
@@ -15,20 +9,6 @@ from app.database import Base
 
 
 class SalaryStructure(Base):
-    """
-    SQLAlchemy ORM model representing component allocations in an employee's pay package.
-
-    Attributes:
-        structure_id: Unique structure entry identifier (e.g. 'SS-000001').
-        employee_id: Identifier of the associated employee.
-        component_id: Code referencing salary_components.component_id.
-        component_name: Denormalized component name for fast access.
-        component_type: Component category ('EARNING', 'DEDUCTION', 'EMPLOYER_CONTRIBUTION').
-        monthly_amount: Monthly value allocated for this component.
-        effective_from: Beginning date when this component allocation is valid (inclusive).
-        effective_to: Termination date of this component allocation (inclusive), or None if active.
-        revision_id: Identifier referencing the triggering salary_revisions record.
-    """
 
     __tablename__ = "salary_structures"
 

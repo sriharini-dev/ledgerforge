@@ -1,7 +1,3 @@
-"""
-FastAPI Router for Leave Management Endpoints.
-Phase 2 - Task 6: Leave Application, Approval, and Balance APIs.
-"""
 
 from datetime import date
 from decimal import Decimal
@@ -49,10 +45,6 @@ def submit_leave_application(
     payload: LeaveApplicationRequest,
     database_session: Session = Depends(get_database_session),
 ) -> Dict[str, Any]:
-    """
-    Submits a new formal leave request.
-    Calculates working days (skipping weekends & holidays) and validates available balance.
-    """
     try:
         leave_request = apply_leave(
             employee_id=payload.employee_id,
@@ -88,9 +80,6 @@ def approve_leave_request(
     payload: LeaveActionRequest,
     database_session: Session = Depends(get_database_session),
 ) -> Dict[str, Any]:
-    """
-    Approves a pending leave request and automatically updates the employee's leave balance.
-    """
     try:
         updated_request = approve_leave(
             leave_request_id=leave_request_id,
@@ -116,9 +105,6 @@ def reject_leave_request(
     payload: LeaveActionRequest,
     database_session: Session = Depends(get_database_session),
 ) -> Dict[str, Any]:
-    """
-    Rejects a pending leave request and releases the held pending days back to the employee.
-    """
     try:
         updated_request = reject_leave(
             leave_request_id=leave_request_id,
@@ -146,9 +132,6 @@ def get_employee_leave_balance(
     financial_year: Optional[str] = Query(None, examples=["FY2026-27"]),
     database_session: Session = Depends(get_database_session),
 ) -> Dict[str, Any]:
-    """
-    Retrieves current leave balance (CL, SL, EL) and pending days for an employee.
-    """
     target_fy = financial_year or compute_financial_year(date.today())
     balance = get_leave_balance(employee_id, target_fy, database_session)
     if not balance:
