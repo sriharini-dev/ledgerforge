@@ -31,17 +31,17 @@ leaves_router = APIRouter(tags=["Leaves"])
 
 
 class LeaveApplicationRequest(BaseModel):
-    employee_id: str = Field(..., example="EMP-0002")
-    leave_type_code: str = Field(..., example="CL", description="CL, SL, or EL")
-    start_date: date = Field(..., example="2026-05-05")
-    end_date: date = Field(..., example="2026-05-06")
-    reason: Optional[str] = Field(None, example="Personal work")
+    employee_id: str = Field(..., json_schema_extra={"example": "EMP-0002"})
+    leave_type_code: str = Field(..., description="CL, SL, or EL", json_schema_extra={"example": "CL"})
+    start_date: date = Field(..., json_schema_extra={"example": "2026-05-05"})
+    end_date: date = Field(..., json_schema_extra={"example": "2026-05-06"})
+    reason: Optional[str] = Field(None, json_schema_extra={"example": "Personal work"})
     auto_reject_if_insufficient: bool = Field(False)
 
 
 class LeaveActionRequest(BaseModel):
-    approver_id: str = Field(..., example="EMP-0001")
-    rejection_reason: Optional[str] = Field(None, example="Operational requirements")
+    approver_id: str = Field(..., json_schema_extra={"example": "EMP-0001"})
+    rejection_reason: Optional[str] = Field(None, json_schema_extra={"example": "Operational requirements"})
 
 
 @leaves_router.post("/leaves/apply", status_code=status.HTTP_201_CREATED)
@@ -143,7 +143,7 @@ def reject_leave_request(
 @leaves_router.get("/employees/{employee_id}/leave-balance")
 def get_employee_leave_balance(
     employee_id: str,
-    financial_year: Optional[str] = Query(None, example="FY2026-27"),
+    financial_year: Optional[str] = Query(None, examples=["FY2026-27"]),
     database_session: Session = Depends(get_database_session),
 ) -> Dict[str, Any]:
     """

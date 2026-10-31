@@ -24,7 +24,7 @@ def get_monthly_attendance_summary(
     month: str = Query(
         ...,
         description="Target calendar month in 'YYYY-MM' format (e.g. '2025-04')",
-        example="2025-04",
+        examples=["2025-04"],
     ),
     database_session: Session = Depends(get_database_session),
 ) -> Dict[str, Any]:

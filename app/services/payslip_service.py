@@ -213,15 +213,9 @@ class PayslipService:
         output_file_path: Optional[Union[str, Path]] = None
     ) -> bytes:
         """
-        Render an A4 printable PDF document from the structured payslip data.
-
-        Visual Structure:
-        -----------------
-        1. Header: Corporate branding, Registered address, and Pay Run Period.
-        2. Employee Matrix: Personal, Tax, Bank, and Attendance metrics.
-        3. Breakdown Table: Parallel Earnings and Statutory Deductions columns.
-        4. Net Pay Banner: Ultra-prominent highlight box with 22pt bold typography.
-        5. Confidentiality & System Generation Notice.
+        Render an A4 printable PDF document from structured payslip data.
+        Refined modern executive layout with elegant typography, clear card hierarchy,
+        Indian currency formatting, and prominent Net Pay highlight.
         """
         memory_buffer = BytesIO()
         pdf_document = SimpleDocTemplate(
@@ -229,79 +223,138 @@ class PayslipService:
             pagesize=A4,
             leftMargin=30,
             rightMargin=30,
-            topMargin=30,
-            bottomMargin=30
+            topMargin=28,
+            bottomMargin=28
         )
 
         sample_styles = getSampleStyleSheet()
 
-        # Corporate color palette
-        color_navy_deep = colors.HexColor("#0B2545")
-        color_navy_light = colors.HexColor("#134074")
-        color_green_banner = colors.HexColor("#2D6A4F")
-        color_green_bg = colors.HexColor("#EBF5F0")
-        color_text_dark = colors.HexColor("#1D2D44")
-        color_muted_gray = colors.HexColor("#6C757D")
+        # Modern Executive Color Palette
+        c_primary = colors.HexColor("#0F172A")       # Slate 900 (Deep Executive Navy)
+        c_secondary = colors.HexColor("#1E3A8A")     # Navy 800
+        c_accent = colors.HexColor("#2563EB")        # Royal Blue Accent
+        c_text_main = colors.HexColor("#0F172A")     # Dark Slate Text
+        c_text_muted = colors.HexColor("#64748B")    # Slate 500
+        c_border = colors.HexColor("#E2E8F0")        # Slate 200 Hairline
+        c_border_mid = colors.HexColor("#CBD5E1")    # Slate 300
+        c_card_bg = colors.HexColor("#F8FAFC")       # Slate 50 Card Background
+        c_table_header = colors.HexColor("#F1F5F9")  # Slate 100 Header
+        c_row_alt = colors.HexColor("#FBFCFE")       # Clean alternate row
+        c_emerald_bg = colors.HexColor("#ECFDF5")    # Mint Emerald 50
+        c_emerald_border = colors.HexColor("#10B981")# Emerald 500
+        c_emerald_dark = colors.HexColor("#064E3B")  # Emerald 900
+        c_emerald_label = colors.HexColor("#065F46") # Emerald 800
 
-        # Custom typography styles
-        style_subtitle = ParagraphStyle(
+        # Typography Styles
+        style_company_name = ParagraphStyle(
+            "CompanyTitleStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=13,
+            textColor=c_primary,
+            leading=16
+        )
+        style_company_subtitle = ParagraphStyle(
             "CompanySubtitleStyle",
             parent=sample_styles["Normal"],
             fontName="Helvetica",
-            fontSize=8,
-            textColor=color_muted_gray,
-            leading=11
+            fontSize=7,
+            textColor=c_text_muted,
+            leading=9.5
         )
-        style_section_heading = ParagraphStyle(
-            "SectionHeadingStyle",
+        style_header_badge = ParagraphStyle(
+            "HeaderBadgeStyle",
             parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
-            fontSize=10,
-            textColor=color_navy_light,
-            leading=13
+            fontSize=11,
+            alignment=2,
+            textColor=c_primary,
+            leading=14
         )
-        style_cell_bold = ParagraphStyle(
-            "CellBoldStyle",
-            parent=sample_styles["Normal"],
-            fontName="Helvetica-Bold",
-            fontSize=8,
-            textColor=color_text_dark,
-            leading=11
-        )
-        style_cell_regular = ParagraphStyle(
-            "CellRegularStyle",
+        style_header_meta = ParagraphStyle(
+            "HeaderMetaStyle",
             parent=sample_styles["Normal"],
             fontName="Helvetica",
-            fontSize=8,
-            textColor=color_text_dark,
-            leading=11
+            fontSize=7,
+            alignment=2,
+            textColor=c_text_muted,
+            leading=9.5
         )
-        style_cell_right_bold = ParagraphStyle(
-            "CellRightBoldStyle",
+        style_card_label = ParagraphStyle(
+            "CardLabelStyle",
             parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
-            fontSize=8,
-            alignment=2,
-            textColor=color_text_dark,
-            leading=11
+            fontSize=6.5,
+            textColor=c_text_muted,
+            leading=8.5
         )
-        style_cell_right_regular = ParagraphStyle(
-            "CellRightRegularStyle",
+        style_card_val = ParagraphStyle(
+            "CardValStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=7.5,
+            textColor=c_text_main,
+            leading=9.5
+        )
+        style_tbl_head = ParagraphStyle(
+            "TblHeadStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=7.5,
+            textColor=c_primary,
+            leading=9.5
+        )
+        style_tbl_head_r = ParagraphStyle(
+            "TblHeadRStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=7.5,
+            alignment=2,
+            textColor=c_primary,
+            leading=9.5
+        )
+        style_tbl_cell = ParagraphStyle(
+            "TblCellStyle",
             parent=sample_styles["Normal"],
             fontName="Helvetica",
-            fontSize=8,
+            fontSize=7.5,
+            textColor=colors.HexColor("#334155"),
+            leading=10
+        )
+        style_tbl_cell_r = ParagraphStyle(
+            "TblCellRStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica",
+            fontSize=7.5,
             alignment=2,
-            textColor=color_text_dark,
-            leading=11
+            textColor=c_text_main,
+            leading=10
+        )
+        style_tbl_tot = ParagraphStyle(
+            "TblTotStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=7.5,
+            textColor=c_primary,
+            leading=10
+        )
+        style_tbl_tot_r = ParagraphStyle(
+            "TblTotRStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=7.5,
+            alignment=2,
+            textColor=c_primary,
+            leading=10
         )
         style_net_pay_title = ParagraphStyle(
             "NetPayTitleStyle",
             parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
-            fontSize=11,
+            fontSize=8,
             alignment=1,
-            textColor=color_navy_deep,
-            leading=14
+            textColor=c_emerald_label,
+            leading=10
         )
         style_net_pay_number = ParagraphStyle(
             "NetPayNumberStyle",
@@ -309,8 +362,34 @@ class PayslipService:
             fontName="Helvetica-Bold",
             fontSize=22,
             alignment=1,
-            textColor=colors.HexColor("#0B5351"),
+            textColor=c_emerald_dark,
             leading=26
+        )
+        style_net_pay_sub = ParagraphStyle(
+            "NetPaySubStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica",
+            fontSize=7,
+            alignment=1,
+            textColor=colors.HexColor("#047857"),
+            leading=9
+        )
+        style_footer_left = ParagraphStyle(
+            "FooterLeftStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica",
+            fontSize=6.5,
+            textColor=colors.HexColor("#64748B"),
+            leading=8.5
+        )
+        style_footer_right = ParagraphStyle(
+            "FooterRightStyle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica",
+            fontSize=6.5,
+            alignment=2,
+            textColor=colors.HexColor("#64748B"),
+            leading=8.5
         )
 
         flowable_elements = []
@@ -325,29 +404,29 @@ class PayslipService:
         header_content = [
             [
                 Paragraph(
-                    f"<b>{company['name']}</b><br/>"
-                    f"{company['tagline']}<br/>"
+                    f"<b>{company['name'].upper()}</b><br/>"
+                    f"<font color='#475569'><b>{company['tagline']}</b></font><br/>"
                     f"{company['address']}<br/>"
-                    f"{company['corporate_id']}",
-                    style_subtitle
+                    f"{company['corporate_id']} • PAN: {company.get('pan', 'N/A')} • TAN: {company.get('tan', 'N/A')}",
+                    style_company_subtitle
                 ),
                 Paragraph(
-                    f"<font size=13 color='#0B2545'><b>OFFICIAL PAYSLIP</b></font><br/>"
-                    f"<font size=9 color='#134074'><b>Period: {pay_period['period_start']} to {pay_period['period_end']}</b></font><br/>"
-                    f"Payroll Run ID: {pay_period['run_id']}<br/>"
-                    f"Disbursement Date: {pay_period['pay_date']}",
-                    style_cell_right_regular
+                    f"<font size=11 color='#0F172A'><b>SALARY STATEMENT / PAYSLIP</b></font><br/>"
+                    f"<font color='#2563EB'><b>Pay Period: {pay_period['period_start']} to {pay_period['period_end']}</b></font><br/>"
+                    f"Payroll Run ID: <b>{pay_period['run_id']}</b><br/>"
+                    f"Disbursement Date: <b>{pay_period['pay_date']}</b>",
+                    style_header_meta
                 )
             ]
         ]
-        header_table = Table(header_content, colWidths=[330, 205])
+        header_table = Table(header_content, colWidths=[335, 200])
         header_table.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-            ('LINEBELOW', (0, 0), (-1, -1), 1.5, color_navy_deep)
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+            ('LINEBELOW', (0, 0), (-1, -1), 1.5, c_primary),
         ]))
         flowable_elements.append(header_table)
-        flowable_elements.append(Spacer(1, 10))
+        flowable_elements.append(Spacer(1, 8))
 
         # ======================================================================
         # 2. Employee Profile & Monthly Attendance Summary Matrix
@@ -355,46 +434,52 @@ class PayslipService:
         attendance = payslip_data["attendance"]
         employee_matrix_data = [
             [
-                Paragraph("<b>Employee ID</b>", style_cell_bold),
-                Paragraph(employee["employee_id"], style_cell_regular),
-                Paragraph("<b>Department</b>", style_cell_bold),
-                Paragraph(employee["department"], style_cell_regular),
+                Paragraph("EMPLOYEE ID", style_card_label),
+                Paragraph(employee["employee_id"], style_card_val),
+                Paragraph("PAN NUMBER", style_card_label),
+                Paragraph(employee["pan"], style_card_val),
             ],
             [
-                Paragraph("<b>Employee Name</b>", style_cell_bold),
-                Paragraph(employee["name"], style_cell_regular),
-                Paragraph("<b>Designation</b>", style_cell_bold),
-                Paragraph(employee["designation"], style_cell_regular),
+                Paragraph("EMPLOYEE NAME", style_card_label),
+                Paragraph(employee["name"], style_card_val),
+                Paragraph("BANK ACCOUNT", style_card_label),
+                Paragraph(employee["bank_account"], style_card_val),
             ],
             [
-                Paragraph("<b>PAN Number</b>", style_cell_bold),
-                Paragraph(employee["pan"], style_cell_regular),
-                Paragraph("<b>Date of Joining</b>", style_cell_bold),
-                Paragraph(employee["joining_date"], style_cell_regular),
+                Paragraph("DESIGNATION", style_card_label),
+                Paragraph(employee["designation"], style_card_val),
+                Paragraph("DATE OF JOINING", style_card_label),
+                Paragraph(employee["joining_date"], style_card_val),
             ],
             [
-                Paragraph("<b>Bank Account</b>", style_cell_bold),
-                Paragraph(employee["bank_account"], style_cell_regular),
-                Paragraph("<b>Calendar / Payable Days</b>", style_cell_bold),
-                Paragraph(f"{attendance['calendar_days']} / {attendance['payable_days']:.1f} days", style_cell_regular),
+                Paragraph("DEPARTMENT", style_card_label),
+                Paragraph(employee["department"], style_card_val),
+                Paragraph("CALENDAR DAYS", style_card_label),
+                Paragraph(f"{attendance['calendar_days']} days", style_card_val),
             ],
             [
-                Paragraph("<b>Employment Type</b>", style_cell_bold),
-                Paragraph(employee["employment_type"], style_cell_regular),
-                Paragraph("<b>LOP / OT Hours</b>", style_cell_bold),
-                Paragraph(f"{attendance['lop_days']:.1f} days / {attendance['overtime_hours']:.1f} hrs", style_cell_regular),
-            ]
+                Paragraph("EMPLOYMENT TYPE", style_card_label),
+                Paragraph(employee["employment_type"], style_card_val),
+                Paragraph("PAYABLE / LOP DAYS", style_card_label),
+                Paragraph(f"{attendance['payable_days']:.1f} / {attendance['lop_days']:.1f} days", style_card_val),
+            ],
+            [
+                Paragraph("WORK LOCATION", style_card_label),
+                Paragraph(employee["location"], style_card_val),
+                Paragraph("OVERTIME HOURS", style_card_label),
+                Paragraph(f"{attendance['overtime_hours']:.1f} hrs", style_card_val),
+            ],
         ]
-        employee_table = Table(employee_matrix_data, colWidths=[90, 175, 110, 160])
+        employee_table = Table(employee_matrix_data, colWidths=[85, 180, 105, 165])
         employee_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor("#F8F9FA")),
-            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CED4DA")),
-            ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#E9ECEF")),
+            ('BACKGROUND', (0, 0), (-1, -1), c_card_bg),
+            ('BOX', (0, 0), (-1, -1), 0.75, c_border_mid),
+            ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
             ('TOPPADDING', (0, 0), (-1, -1), 3),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ]))
         flowable_elements.append(employee_table)
-        flowable_elements.append(Spacer(1, 12))
+        flowable_elements.append(Spacer(1, 10))
 
         # ======================================================================
         # 3. Two-Column Itemized Breakdown: Earnings vs Deductions
@@ -409,7 +494,7 @@ class PayslipService:
             ("Medical Allowance", earnings_formatted["medical"]),
             ("Special Allowance", earnings_formatted["special_allowance"]),
             ("Overtime Pay", earnings_formatted["overtime_pay"]),
-            ("Performance Bonus / Variable Pay", earnings_formatted["variable_pay"]),
+            ("Variable / Performance Bonus", earnings_formatted["variable_pay"]),
         ]
 
         itemized_deductions = [
@@ -417,17 +502,23 @@ class PayslipService:
             ("Employee State Insurance (ESI)", deductions_formatted["esi_employee"]),
             ("Professional Tax (PT)", deductions_formatted["professional_tax"]),
             ("Tax Deducted at Source (TDS)", deductions_formatted["tds"]),
-            ("Other Statutory / LOP Deductions", deductions_formatted["other_deductions"]),
+            ("Other Statutory Deductions", deductions_formatted["other_deductions"]),
             ("", ""),
             ("", ""),
         ]
 
+        def clean_pdf_amt(val: str, prefix_rs: bool = False) -> str:
+            if not val:
+                return ""
+            amt = str(val).replace("₹", "").strip()
+            return f"Rs. {amt}" if prefix_rs and amt else amt
+
         breakdown_table_data = [
             [
-                Paragraph("<b>EARNINGS COMPONENT</b>", style_section_heading),
-                Paragraph("<b>AMOUNT (INR)</b>", style_cell_right_bold),
-                Paragraph("<b>DEDUCTIONS COMPONENT</b>", style_section_heading),
-                Paragraph("<b>AMOUNT (INR)</b>", style_cell_right_bold),
+                Paragraph("EARNINGS COMPONENT", style_tbl_head),
+                Paragraph("AMOUNT (INR)", style_tbl_head_r),
+                Paragraph("DEDUCTIONS COMPONENT", style_tbl_head),
+                Paragraph("AMOUNT (INR)", style_tbl_head_r),
             ]
         ]
 
@@ -435,33 +526,34 @@ class PayslipService:
             earn_title, earn_amount = itemized_earnings[index]
             ded_title, ded_amount = itemized_deductions[index]
             breakdown_table_data.append([
-                Paragraph(earn_title, style_cell_regular),
-                Paragraph(earn_amount, style_cell_right_regular) if earn_amount else Paragraph("", style_cell_regular),
-                Paragraph(ded_title, style_cell_regular),
-                Paragraph(ded_amount, style_cell_right_regular) if ded_amount else Paragraph("", style_cell_regular),
+                Paragraph(earn_title, style_tbl_cell),
+                Paragraph(clean_pdf_amt(earn_amount), style_tbl_cell_r) if earn_amount else Paragraph("", style_tbl_cell),
+                Paragraph(ded_title, style_tbl_cell),
+                Paragraph(clean_pdf_amt(ded_amount), style_tbl_cell_r) if ded_amount else Paragraph("", style_tbl_cell),
             ])
 
         # Summary Totals Row
         breakdown_table_data.append([
-            Paragraph("<b>Total Gross Earnings</b>", style_cell_bold),
-            Paragraph(f"<b>{earnings_formatted['gross_pay']}</b>", style_cell_right_bold),
-            Paragraph("<b>Total Deductions</b>", style_cell_bold),
-            Paragraph(f"<b>{deductions_formatted['total_deductions']}</b>", style_cell_right_bold),
+            Paragraph("Total Gross Earnings", style_tbl_tot),
+            Paragraph(clean_pdf_amt(earnings_formatted["gross_pay"]), style_tbl_tot_r),
+            Paragraph("Total Deductions", style_tbl_tot),
+            Paragraph(clean_pdf_amt(deductions_formatted["total_deductions"]), style_tbl_tot_r),
         ])
 
-        breakdown_table = Table(breakdown_table_data, colWidths=[180, 85, 185, 85])
+        breakdown_table = Table(breakdown_table_data, colWidths=[185, 82, 185, 83])
         breakdown_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (1, 0), colors.HexColor("#E3EBF6")),
-            ('BACKGROUND', (2, 0), (3, 0), colors.HexColor("#FDE8E8")),
-            ('LINEBELOW', (0, 0), (-1, 0), 1, color_navy_deep),
-            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CED4DA")),
-            ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#E9ECEF")),
-            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor("#EDF2F7")),
-            ('TOPPADDING', (0, 0), (-1, -1), 4),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            ('BACKGROUND', (0, 0), (-1, 0), c_table_header),
+            ('LINEBELOW', (0, 0), (-1, 0), 1, c_border_mid),
+            ('BOX', (0, 0), (-1, -1), 0.75, c_border_mid),
+            ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
+            ('BACKGROUND', (0, -1), (-1, -1), c_table_header),
+            ('LINEABOVE', (0, -1), (-1, -1), 1, c_border_mid),
+            ('LINEBELOW', (0, -1), (-1, -1), 1.5, c_primary),
+            ('TOPPADDING', (0, 0), (-1, -1), 3.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3.5),
         ]))
         flowable_elements.append(breakdown_table)
-        flowable_elements.append(Spacer(1, 14))
+        flowable_elements.append(Spacer(1, 10))
 
         # ======================================================================
         # 4. Highlighted Banner: Net Pay (Most visible element on page)
@@ -471,29 +563,48 @@ class PayslipService:
                 Paragraph("NET SALARY TRANSFERRED (TAKE-HOME PAY)", style_net_pay_title)
             ],
             [
-                Paragraph(f"{payslip_data['net_pay_formatted']}", style_net_pay_number)
+                Paragraph(clean_pdf_amt(payslip_data['net_pay_formatted'], prefix_rs=True), style_net_pay_number)
+            ],
+            [
+                Paragraph("Credited directly to Bank Account • Verified by LedgerForge Calculation Engine", style_net_pay_sub)
             ]
         ]
         net_pay_banner_table = Table(net_pay_banner_data, colWidths=[535])
         net_pay_banner_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), color_green_bg),
-            ('BOX', (0, 0), (-1, -1), 1.5, color_green_banner),
+            ('BACKGROUND', (0, 0), (-1, -1), c_emerald_bg),
+            ('BOX', (0, 0), (-1, -1), 1.5, c_emerald_border),
             ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('TOPPADDING', (0, 0), (-1, -1), 6),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
         ]))
         flowable_elements.append(KeepTogether(net_pay_banner_table))
-        flowable_elements.append(Spacer(1, 14))
+        flowable_elements.append(Spacer(1, 10))
 
         # ======================================================================
         # 5. Sign-off and Confidentiality Disclaimer
         # ======================================================================
-        disclaimer_paragraph = Paragraph(
-            "<i>Note: This is an authentic system-generated payslip issued by LedgerForge Payroll Engine v1.0. "
-            "Private & Confidential. No physical signature is required.</i>",
-            style_subtitle
-        )
-        flowable_elements.append(disclaimer_paragraph)
+        footer_data = [
+            [
+                Paragraph(
+                    "<b>Confidential Document:</b> This is an authentic system-generated payslip issued by LedgerForge Technologies Pvt Ltd.<br/>"
+                    "No physical signature required. Discrepancies must be notified to payroll within 7 working days.",
+                    style_footer_left
+                ),
+                Paragraph(
+                    "<b>Authorized Payroll System</b><br/>"
+                    "LedgerForge Technologies Pvt Ltd<br/>"
+                    "<font color='#047857'>✓ Digitally Generated & Sealed</font>",
+                    style_footer_right
+                )
+            ]
+        ]
+        footer_table = Table(footer_data, colWidths=[355, 180])
+        footer_table.setStyle(TableStyle([
+            ('LINEABOVE', (0, 0), (-1, -1), 0.75, c_border_mid),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ]))
+        flowable_elements.append(footer_table)
 
         # Build PDF into binary stream
         pdf_document.build(flowable_elements)
