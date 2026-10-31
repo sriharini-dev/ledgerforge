@@ -507,6 +507,12 @@ class PayslipService:
             ("", ""),
         ]
 
+        def clean_pdf_amt(val: str, prefix_rs: bool = False) -> str:
+            if not val:
+                return ""
+            amt = str(val).replace("₹", "").strip()
+            return f"Rs. {amt}" if prefix_rs and amt else amt
+
         breakdown_table_data = [
             [
                 Paragraph("EARNINGS COMPONENT", style_tbl_head),
@@ -521,17 +527,17 @@ class PayslipService:
             ded_title, ded_amount = itemized_deductions[index]
             breakdown_table_data.append([
                 Paragraph(earn_title, style_tbl_cell),
-                Paragraph(earn_amount, style_tbl_cell_r) if earn_amount else Paragraph("", style_tbl_cell),
+                Paragraph(clean_pdf_amt(earn_amount), style_tbl_cell_r) if earn_amount else Paragraph("", style_tbl_cell),
                 Paragraph(ded_title, style_tbl_cell),
-                Paragraph(ded_amount, style_tbl_cell_r) if ded_amount else Paragraph("", style_tbl_cell),
+                Paragraph(clean_pdf_amt(ded_amount), style_tbl_cell_r) if ded_amount else Paragraph("", style_tbl_cell),
             ])
 
         # Summary Totals Row
         breakdown_table_data.append([
             Paragraph("Total Gross Earnings", style_tbl_tot),
-            Paragraph(earnings_formatted["gross_pay"], style_tbl_tot_r),
+            Paragraph(clean_pdf_amt(earnings_formatted["gross_pay"]), style_tbl_tot_r),
             Paragraph("Total Deductions", style_tbl_tot),
-            Paragraph(deductions_formatted["total_deductions"], style_tbl_tot_r),
+            Paragraph(clean_pdf_amt(deductions_formatted["total_deductions"]), style_tbl_tot_r),
         ])
 
         breakdown_table = Table(breakdown_table_data, colWidths=[185, 82, 185, 83])
@@ -557,7 +563,7 @@ class PayslipService:
                 Paragraph("NET SALARY TRANSFERRED (TAKE-HOME PAY)", style_net_pay_title)
             ],
             [
-                Paragraph(f"{payslip_data['net_pay_formatted']}", style_net_pay_number)
+                Paragraph(clean_pdf_amt(payslip_data['net_pay_formatted'], prefix_rs=True), style_net_pay_number)
             ],
             [
                 Paragraph("Credited directly to Bank Account • Verified by LedgerForge Calculation Engine", style_net_pay_sub)
