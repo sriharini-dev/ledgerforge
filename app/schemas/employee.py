@@ -9,9 +9,6 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
-# ==============================================================================
-# INPUT SCHEMAS (Requests from Client / Frontend to API)
-# ==============================================================================
 
 class EmployeeCreate(BaseModel):
     """
@@ -253,9 +250,6 @@ class EmployeeUpdate(BaseModel):
     )
 
 
-# ==============================================================================
-# OUTPUT / RESPONSE SCHEMAS (Data Sent from API to Client / Frontend)
-# ==============================================================================
 
 class EmployeeListItemResponse(BaseModel):
     """

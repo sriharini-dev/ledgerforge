@@ -20,9 +20,6 @@ from dataclasses import dataclass
 from datetime import date
 
 
-# ==============================================================================
-# Financial Precision & Decimal Helpers
-# ==============================================================================
 
 TWO_PLACES = Decimal("0.01")
 
@@ -51,9 +48,6 @@ def round_money(amount: Decimal) -> Decimal:
     return amount.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
 
 
-# ==============================================================================
-# Data Transfer Objects (DTOs) for Inputs and Outputs
-# ==============================================================================
 
 @dataclass(frozen=True)
 class MonthlyAttendanceInput:
@@ -121,7 +115,6 @@ class PayrollResult:
     lop_days: Decimal
     payable_days: Decimal
     
-    # Fixed monthly structure
     monthly_fixed_gross: Decimal
     basic: Decimal
     hra: Decimal
@@ -129,7 +122,6 @@ class PayrollResult:
     medical: Decimal
     special_allowance: Decimal
     
-    # Actual earned earnings
     earned_fixed_pay: Decimal
     overtime_hours_paid: Decimal
     overtime_pay: Decimal
@@ -137,7 +129,6 @@ class PayrollResult:
     variable_pay_type: Optional[str]
     gross_pay: Decimal
     
-    # Employee Deductions
     pf_employee: Decimal
     esi_employee: Decimal
     professional_tax: Decimal
@@ -145,10 +136,8 @@ class PayrollResult:
     other_deductions: Decimal
     total_deductions: Decimal
     
-    # Take-home pay
     net_pay: Decimal
     
-    # Employer Contributions & Total Cost to Company
     pf_employer: Decimal
     esi_employer: Decimal
     employer_cost: Decimal
@@ -156,9 +145,6 @@ class PayrollResult:
     calculation_note: str
 
 
-# ==============================================================================
-# Step 2: Earnings, LOP, and Overtime Calculation Functions
-# ==============================================================================
 
 OVERTIME_ELIGIBLE_DEPARTMENTS = {"D06", "D07", "D08", "D09"}
 OVERTIME_ELIGIBLE_LEVELS = {1, 2}
@@ -188,7 +174,6 @@ def calculate_component_earned(
     if calendar_days <= 0 or payable_days <= Decimal("0"):
         return Decimal("0.00")
     
-    # Pro-rate using Decimal precision before final rounding
     earned = (monthly_amount * payable_days) / Decimal(str(calendar_days))
     return round_money(earned)
 
@@ -249,15 +234,10 @@ def calculate_overtime(
     
     capped_hours = min(overtime_hours, params.ot_monthly_cap_hours)
     
-    # Hourly Rate = monthly_fixed_gross / 208
-    # OT Pay = capped_hours * (monthly_fixed_gross / 208) * 2
     ot_pay = (capped_hours * monthly_fixed_gross * params.ot_multiplier) / params.working_hours_per_month
     return round_money(capped_hours), round_money(ot_pay)
 
 
-# ==============================================================================
-# Step 3: Statutory Deductions (PF, ESI, Professional Tax, TDS)
-# ==============================================================================
 
 TAX_SLABS_NEW_REGIME = [
     (Decimal("400000.00"), Decimal("800000.00"), Decimal("0.05")),
@@ -369,7 +349,6 @@ def compute_annual_tax(gross_income: Decimal) -> Decimal:
             taxable_in_bracket = (min(taxable_income, upper) if upper else taxable_income) - lower
             slab_tax += taxable_in_bracket * rate
     
-    # Section 87A Marginal Relief check
     excess_income = taxable_income - REBATE_THRESHOLD_TAXABLE
     if slab_tax > excess_income:
         slab_tax = excess_income
@@ -409,9 +388,6 @@ def calculate_tds(
     return round_money(monthly_base_tds) + round_money(bonus_tax)
 
 
-# ==============================================================================
-# Step 4: Master Payroll Calculation Function (calculate_employee_month)
-# ==============================================================================
 
 def calculate_employee_month(
     employee_id: str,
@@ -434,14 +410,12 @@ def calculate_employee_month(
     - Pro-rates fixed components according to payable days.
     - Computes overtime, PF, ESI, PT, TDS, Net Pay, and Employer Cost.
     """
-    # 1. Earned Fixed Breakdown
     earned_structure, earned_fixed_pay = calculate_earned_fixed_pay(
         structure=structure,
         calendar_days=attendance.calendar_days,
         payable_days=attendance.payable_days
     )
     
-    # 2. Overtime Pay
     is_ot_eligible = is_role_overtime_eligible(department_id, level)
     ot_hours_paid, ot_pay = calculate_overtime(
         monthly_fixed_gross=structure.monthly_fixed_gross,
@@ -450,11 +424,9 @@ def calculate_employee_month(
         params=params
     )
     
-    # 3. Gross Pay
     var_pay_amount = round_money(variable_pay.amount)
     gross_pay = earned_fixed_pay + ot_pay + var_pay_amount
     
-    # 4. Statutory Deductions
     is_perm = (employment_type == "Permanent")
     pf_ee, pf_er = calculate_pf(
         earned_basic=earned_structure.basic,
@@ -480,7 +452,6 @@ def calculate_employee_month(
     other_ded = round_money(other_deductions)
     total_deductions = pf_ee + esi_ee + pt + tds + other_ded
     
-    # 5. Net Pay & Employer Cost
     net_pay = gross_pay - total_deductions
     employer_cost = gross_pay + pf_er + esi_er
     

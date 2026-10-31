@@ -40,16 +40,11 @@ from fastapi import (
 
 from app.services.payslip_service import PayslipService
 
-# Initialize Router with consistent prefix and tags
 router = APIRouter(prefix="/payslips", tags=["Payslips"])
 
-# Singleton service instance
 payslip_service = PayslipService()
 
 
-# ==============================================================================
-# Security & Ownership Verification Dependency (Task 8 Ownership Guard)
-# ==============================================================================
 def verify_payslip_access(
     employee_id: str,
     x_user_id: Optional[str] = Header(
@@ -72,9 +67,6 @@ def verify_payslip_access(
     HTTPException(401): If no caller identity header was provided.
     HTTPException(403): If the caller is an unauthorized stranger.
     """
-    # --------------------------------------------------------------------------
-    # Check 1: Authentication Requirement
-    # --------------------------------------------------------------------------
     if not x_user_id or not x_user_id.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -84,22 +76,13 @@ def verify_payslip_access(
     caller_id = x_user_id.strip()
     caller_role = (x_user_role or "employee").strip().lower()
 
-    # --------------------------------------------------------------------------
-    # Check 2: Elevated Administrative Privileges (HR / Admin)
-    # --------------------------------------------------------------------------
     authorized_admin_roles = {"hr", "admin", "payroll_admin", "super_admin"}
     if caller_role in authorized_admin_roles:
         return True
 
-    # --------------------------------------------------------------------------
-    # Check 3: Individual Employee Ownership Check (Self-Access)
-    # --------------------------------------------------------------------------
     if caller_id == employee_id:
         return True
 
-    # --------------------------------------------------------------------------
-    # Check 4: Unauthorized Stranger Access Detected -> REFUSE ACCESS
-    # --------------------------------------------------------------------------
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail=(
@@ -109,9 +92,6 @@ def verify_payslip_access(
     )
 
 
-# ==============================================================================
-# API Endpoint: GET /payslips/{employee_id}/{run_id}
-# ==============================================================================
 @router.get(
     "/{employee_id}/{run_id}",
     summary="Retrieve Employee Payslip (Data or PDF)",
@@ -132,9 +112,6 @@ def get_payslip(
     """
     Handle payslip retrieval requests with strict ownership validation.
     """
-    # --------------------------------------------------------------------------
-    # Step 1: Query Calculation Engine Figures
-    # --------------------------------------------------------------------------
     payslip_data = payslip_service.get_payslip_data(employee_id=employee_id, run_id=run_id)
     if not payslip_data:
         raise HTTPException(
@@ -142,15 +119,9 @@ def get_payslip(
             detail=f"Payroll record not found for employee '{employee_id}' in pay run '{run_id}'."
         )
 
-    # --------------------------------------------------------------------------
-    # Step 2: Return JSON Format (API Consumer / Mobile App)
-    # --------------------------------------------------------------------------
     if format.lower() == "json":
         return payslip_data
 
-    # --------------------------------------------------------------------------
-    # Step 3: Render and Return Printable PDF Stream
-    # --------------------------------------------------------------------------
     pdf_bytes = payslip_service.generate_pdf(payslip_data)
     pdf_filename = f"payslip_{employee_id}_{run_id}.pdf"
 

@@ -29,7 +29,6 @@ def get_employees_paginated(
     """
     filter_conditions = []
 
-    # Case-insensitive substring search across names and email
     if search_keyword and search_keyword.strip():
         sanitized_keyword = search_keyword.strip()
         search_pattern = f"%{sanitized_keyword}%"
@@ -42,20 +41,16 @@ def get_employees_paginated(
             )
         )
 
-    # Department filter
     if department_id and department_id.strip():
         filter_conditions.append(Employee.department_id == department_id.strip())
 
-    # Count matching records
     count_query = select(func.count(Employee.employee_id))
     if filter_conditions:
         count_query = count_query.where(*filter_conditions)
     total_count: int = database_session.scalar(count_query) or 0
 
-    # Calculate total pages
     total_pages = math.ceil(total_count / page_size) if total_count > 0 else 0
 
-    # Query offset slice
     skip_offset = (page - 1) * page_size
     query = (
         select(Employee)
@@ -83,7 +78,6 @@ def create_employee(
     payload: EmployeeCreate,
 ) -> Employee:
     """Generates next employee ID and creates a new employee profile."""
-    # Find next EMP-XXXX ID
     max_id_query = select(Employee.employee_id).order_by(Employee.employee_id.desc()).limit(1)
     latest_id = database_session.scalar(max_id_query)
 

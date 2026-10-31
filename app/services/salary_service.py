@@ -18,9 +18,6 @@ from app.models.salary_revision import SalaryRevision
 from app.models.salary_structure import SalaryStructure
 
 
-# ==============================================================================
-# PHASE 4 (task_5_03): get_structure(employee_id, date)
-# ==============================================================================
 def get_structure(
     employee_id: str,
     as_of_date: date,
@@ -111,9 +108,6 @@ def calculate_structure_summary(
     }
 
 
-# ==============================================================================
-# PHASE 5 (task_5_04): revise_salary(employee_id, new_annual_fixed, ...)
-# ==============================================================================
 def revise_salary(
     employee_id: str,
     new_annual_fixed: Decimal,
@@ -149,7 +143,6 @@ def revise_salary(
     if not employee:
         raise ValueError(f"Employee with ID {employee_id} does not exist.")
 
-    # Step 1: Find currently open structure records (effective_to is NULL or >= effective_from)
     open_structures_query = select(SalaryStructure).where(
         SalaryStructure.employee_id == employee_id,
         or_(
@@ -159,7 +152,6 @@ def revise_salary(
     )
     current_open_structures = list(database_session.scalars(open_structures_query).all())
 
-    # Calculate previous annual fixed
     previous_earnings = Decimal("0.00")
     for s in current_open_structures:
         if s.component_type == "EARNING":
@@ -168,7 +160,6 @@ def revise_salary(
         previous_earnings * Decimal("12.00") if previous_earnings > 0 else None
     )
 
-    # Compute percentage change
     pct_change: Optional[Decimal] = None
     if previous_annual_fixed and previous_annual_fixed > 0:
         pct_change = (
@@ -176,14 +167,11 @@ def revise_salary(
         ) * Decimal("100.0")
         pct_change = round(pct_change, 2)
 
-    # Close previous active structures by setting effective_to = effective_from - 1 day
     closing_date = effective_from - timedelta(days=1)
     for structure in current_open_structures:
         structure.effective_to = closing_date
 
-    # Step 2: Generate next revision ID
     total_revisions_count = database_session.scalar(select(SalaryRevision.revision_id))
-    # Fetch latest revision ID for deterministic prefix
     max_rev_query = (
         select(SalaryRevision.revision_id)
         .order_by(SalaryRevision.revision_id.desc())
@@ -211,11 +199,9 @@ def revise_salary(
     database_session.add(new_revision)
     database_session.flush()
 
-    # Step 3: Determine component distribution
     monthly_gross = new_annual_fixed / Decimal("12.00")
     allocated_components: List[SalaryStructure] = []
 
-    # Query next structure ID counter
     max_struct_query = (
         select(SalaryStructure.structure_id)
         .order_by(SalaryStructure.structure_id.desc())
@@ -250,12 +236,6 @@ def revise_salary(
             database_session.add(new_struct)
             allocated_components.append(new_struct)
     else:
-        # Standard corporate breakdown:
-        # Basic: 40% of monthly gross
-        # HRA: 50% of Basic
-        # Conveyance: Fixed 1600
-        # Medical: Fixed 1250
-        # Special Allowance: Balance remainder
         basic_amount = round(monthly_gross * Decimal("0.40"), 2)
         hra_amount = round(basic_amount * Decimal("0.50"), 2)
         conv_amount = Decimal("1600.00")

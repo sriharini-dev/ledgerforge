@@ -1,7 +1,3 @@
-# 11 Departments Data
-# Idhu namma company-oda departments list
-# Real project-la idhu database-la irukum, ippo simple list-la vachukrom
-
 DEPARTMENTS = [
     {"id": 1, "name": "Accounting", "description": "Manages financial records and transactions"},
     {"id": 2, "name": "Human Resources", "description": "Handles recruitment, training and employee relations"},

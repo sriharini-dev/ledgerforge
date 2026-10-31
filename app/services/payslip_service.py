@@ -35,7 +35,6 @@ from reportlab.platypus import (
 
 from app.services.currency_formatter import format_indian_currency
 
-# Canonical directory paths for dataset access
 CANONICAL_DATA_DIR = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
 DEFAULT_PAYSLIP_DIR = Path("data/output/payslips")
 
@@ -70,7 +69,6 @@ class PayslipService:
         self.departments_df = pd.read_csv(self.data_directory / "departments.csv")
         self.roles_df = pd.read_csv(self.data_directory / "roles.csv")
 
-        # In-memory lookup dictionaries
         self.employee_lookup = self.employees_df.set_index("employee_id").to_dict(orient="index")
         self.department_lookup = self.departments_df.set_index("department_id")["department_name"].to_dict()
         self.role_lookup = self.roles_df.set_index("role_id")["role_title"].to_dict()
@@ -92,7 +90,6 @@ class PayslipService:
         Optional[Dict[str, Any]]
             Structured dictionary with all compensation items, or None if not found.
         """
-        # Query specific payroll item row
         matched_records = self.payroll_items_df[
             (self.payroll_items_df["employee_id"] == employee_id) &
             (self.payroll_items_df["run_id"] == run_id)
@@ -105,13 +102,9 @@ class PayslipService:
         employee_info = self.employee_lookup.get(employee_id, {})
         run_info = self.run_lookup.get(run_id, {})
 
-        # Resolve human-readable department and job title
         department_name = self.department_lookup.get(payroll_record.get("department_id"), "General Operations")
         job_title = self.role_lookup.get(payroll_record.get("role_id"), "Staff Associate")
 
-        # ----------------------------------------------------------------------
-        # Extract Exact Financial Values from Calculation Engine Output
-        # ----------------------------------------------------------------------
         basic_pay = Decimal(str(payroll_record["basic"]))
         hra_pay = Decimal(str(payroll_record["hra"]))
         conveyance_pay = Decimal(str(payroll_record["conveyance"]))
@@ -130,7 +123,6 @@ class PayslipService:
 
         net_take_home_pay = Decimal(str(payroll_record["net_pay"]))
 
-        # Masked identifiers for security & privacy compliance
         masked_pan = f"XXXXX{employee_id[-4:]}F"
         masked_bank_ac = f"HDFC Bank - A/C: *******{employee_id[-3:]}89"
 
@@ -229,7 +221,6 @@ class PayslipService:
 
         sample_styles = getSampleStyleSheet()
 
-        # Modern Executive Color Palette
         c_primary = colors.HexColor("#0F172A")       # Slate 900 (Deep Executive Navy)
         c_secondary = colors.HexColor("#1E3A8A")     # Navy 800
         c_accent = colors.HexColor("#2563EB")        # Royal Blue Accent
@@ -245,7 +236,6 @@ class PayslipService:
         c_emerald_dark = colors.HexColor("#064E3B")  # Emerald 900
         c_emerald_label = colors.HexColor("#065F46") # Emerald 800
 
-        # Typography Styles
         style_company_name = ParagraphStyle(
             "CompanyTitleStyle",
             parent=sample_styles["Normal"],
@@ -394,9 +384,6 @@ class PayslipService:
 
         flowable_elements = []
 
-        # ======================================================================
-        # 1. Header Section: Corporate Identity & Pay Period Details
-        # ======================================================================
         company = payslip_data["company"]
         pay_period = payslip_data["pay_period"]
         employee = payslip_data["employee"]
@@ -428,9 +415,6 @@ class PayslipService:
         flowable_elements.append(header_table)
         flowable_elements.append(Spacer(1, 8))
 
-        # ======================================================================
-        # 2. Employee Profile & Monthly Attendance Summary Matrix
-        # ======================================================================
         attendance = payslip_data["attendance"]
         employee_matrix_data = [
             [
@@ -481,9 +465,6 @@ class PayslipService:
         flowable_elements.append(employee_table)
         flowable_elements.append(Spacer(1, 10))
 
-        # ======================================================================
-        # 3. Two-Column Itemized Breakdown: Earnings vs Deductions
-        # ======================================================================
         earnings_formatted = payslip_data["earnings"]["formatted"]
         deductions_formatted = payslip_data["deductions"]["formatted"]
 
@@ -532,7 +513,6 @@ class PayslipService:
                 Paragraph(clean_pdf_amt(ded_amount), style_tbl_cell_r) if ded_amount else Paragraph("", style_tbl_cell),
             ])
 
-        # Summary Totals Row
         breakdown_table_data.append([
             Paragraph("Total Gross Earnings", style_tbl_tot),
             Paragraph(clean_pdf_amt(earnings_formatted["gross_pay"]), style_tbl_tot_r),
@@ -555,9 +535,6 @@ class PayslipService:
         flowable_elements.append(breakdown_table)
         flowable_elements.append(Spacer(1, 10))
 
-        # ======================================================================
-        # 4. Highlighted Banner: Net Pay (Most visible element on page)
-        # ======================================================================
         net_pay_banner_data = [
             [
                 Paragraph("NET SALARY TRANSFERRED (TAKE-HOME PAY)", style_net_pay_title)
@@ -580,9 +557,6 @@ class PayslipService:
         flowable_elements.append(KeepTogether(net_pay_banner_table))
         flowable_elements.append(Spacer(1, 10))
 
-        # ======================================================================
-        # 5. Sign-off and Confidentiality Disclaimer
-        # ======================================================================
         footer_data = [
             [
                 Paragraph(
@@ -606,12 +580,10 @@ class PayslipService:
         ]))
         flowable_elements.append(footer_table)
 
-        # Build PDF into binary stream
         pdf_document.build(flowable_elements)
         pdf_bytes = memory_buffer.getvalue()
         memory_buffer.close()
 
-        # If a file path was designated, save to filesystem
         if output_file_path:
             target_path = Path(output_file_path)
             target_path.parent.mkdir(parents=True, exist_ok=True)

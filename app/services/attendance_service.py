@@ -23,9 +23,6 @@ from app.models.employee import Employee
 from app.models.attendance import Attendance
 
 
-# ==============================================================================
-# DOMAIN EXCEPTIONS
-# ==============================================================================
 class AttendanceServiceError(Exception):
     """Base exception for attendance service domain errors."""
     pass
@@ -41,9 +38,6 @@ class InvalidMonthFormatError(AttendanceServiceError):
     pass
 
 
-# ==============================================================================
-# 1. HELPER: MONTH BOUNDARY PARSER
-# ==============================================================================
 def parse_month_boundaries(month_input: Union[str, date, datetime]) -> Tuple[date, date, str]:
     """
     Parses a month input into the first and last calendar dates of that month.
@@ -88,9 +82,6 @@ def parse_month_boundaries(month_input: Union[str, date, datetime]) -> Tuple[dat
     return month_start_date, month_end_date, formatted_month_str
 
 
-# ==============================================================================
-# 2. VERBOSE METRICS: LATE DAYS, OVERTIME, MISSING CHECKOUT
-# ==============================================================================
 def extract_late_days_metrics(records: List[Attendance]) -> Dict[str, Any]:
     """
     Analyzes all attendance records in the month to detect late arrival exceptions.
@@ -184,9 +175,6 @@ def extract_missing_checkout_metrics(records: List[Attendance]) -> Dict[str, Any
     }
 
 
-# ==============================================================================
-# 3. CORE FUNCTION: monthly_summary(employee, month)
-# ==============================================================================
 def monthly_summary(
     employee_id: str,
     month: Union[str, date, datetime],
@@ -216,15 +204,12 @@ def monthly_summary(
     """
     sanitized_emp_id = employee_id.strip()
 
-    # 1. Verify employee existence
     employee = database_session.get(Employee, sanitized_emp_id)
     if not employee:
         raise EmployeeNotFoundError(f"Employee '{sanitized_emp_id}' not found.")
 
-    # 2. Determine month boundaries
     start_date, end_date, month_key = parse_month_boundaries(month)
 
-    # 3. Query all attendance records for this employee within the target month
     query = (
         select(Attendance)
         .where(
@@ -236,7 +221,6 @@ def monthly_summary(
     )
     records: List[Attendance] = list(database_session.scalars(query).all())
 
-    # 4. Aggregate primary statuses
     days_present: int = 0
     work_from_home: int = 0
     absent_days: int = 0
@@ -257,16 +241,12 @@ def monthly_summary(
         elif status_upper == "PAID_LEAVE":
             paid_leave_days += 1
 
-    # 5. Extract specialized metrics: late, overtime, missing checkout
     late_metrics = extract_late_days_metrics(records)
     overtime_metrics = extract_overtime_metrics(records)
     missing_checkout_metrics = extract_missing_checkout_metrics(records)
 
-    # 6. Compute derived payroll metrics:
-    # Loss of Pay (LOP) = absent_days (1.0 each) + half_day_unpaid (0.5 each)
     loss_of_pay_days = Decimal(str(absent_days)) + (Decimal("0.5") * Decimal(str(half_day_unpaid)))
 
-    # Total effective days worked or credited
     total_effective_worked_days = (
         Decimal(str(days_present))
         + Decimal(str(work_from_home))

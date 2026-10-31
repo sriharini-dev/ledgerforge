@@ -33,9 +33,6 @@ from app.models.holiday import Holiday
 from app.models.leave import LeaveBalance, LeaveRequest, LeaveType
 
 
-# ==============================================================================
-# CUSTOM LEAVE DOMAIN EXCEPTIONS
-# ==============================================================================
 class LeaveServiceError(Exception):
     """Base exception for all leave domain logic errors."""
     pass
@@ -76,9 +73,6 @@ class InvalidLeaveRequestStateError(LeaveServiceError):
     pass
 
 
-# ==============================================================================
-# UTILITY HELPERS
-# ==============================================================================
 def compute_financial_year(target_date: date) -> str:
     """
     Computes the Indian Financial Year string (April 1 to March 31) for a calendar date.
@@ -115,9 +109,6 @@ def generate_next_leave_request_id(database_session: Session) -> str:
         return f"LR-{uuid.uuid4().hex[:6].upper()}"
 
 
-# ==============================================================================
-# 1. WORKING DAYS CALCULATION (SKIPPING WEEKENDS AND PUBLIC HOLIDAYS)
-# ==============================================================================
 def calculate_working_days(
     start_date: date,
     end_date: date,
@@ -145,7 +136,6 @@ def calculate_working_days(
             f"start_date ({start_date}) cannot be later than end_date ({end_date})."
         )
 
-    # Fetch declared holidays falling within the requested window
     holiday_query = select(Holiday.holiday_date).where(
         Holiday.holiday_date >= start_date,
         Holiday.holiday_date <= end_date,
@@ -160,7 +150,6 @@ def calculate_working_days(
     one_day = timedelta(days=1)
 
     while current_date <= end_date:
-        # Check weekend: 5 = Saturday, 6 = Sunday
         if current_date.weekday() in (5, 6):
             skipped_weekends.append(current_date)
         elif current_date in declared_holidays:
@@ -173,9 +162,6 @@ def calculate_working_days(
     return Decimal(str(net_working_days)), skipped_weekends, skipped_holidays
 
 
-# ==============================================================================
-# 2. LEAVE BALANCE RETRIEVAL
-# ==============================================================================
 def get_leave_balance(
     employee_id: str,
     financial_year: str,
@@ -207,13 +193,9 @@ def get_available_balance_for_type(
     elif code == "EL":
         return leave_balance.el_balance
     else:
-        # For other types without individual tracking columns, return 0
         return Decimal("0.0")
 
 
-# ==============================================================================
-# 3. APPLY LEAVE WORKFLOW
-# ==============================================================================
 def apply_leave(
     employee_id: str,
     leave_type_code: str,
@@ -239,17 +221,14 @@ def apply_leave(
     sanitized_emp_id = employee_id.strip()
     sanitized_type_code = leave_type_code.strip().upper()
 
-    # 1. Verify employee
     employee = database_session.get(Employee, sanitized_emp_id)
     if not employee:
         raise EmployeeNotFoundError(f"Employee '{sanitized_emp_id}' not found.")
 
-    # 2. Verify leave type
     leave_type = database_session.get(LeaveType, sanitized_type_code)
     if not leave_type:
         raise LeaveTypeNotFoundError(f"Leave type '{sanitized_type_code}' does not exist.")
 
-    # 3. Calculate working days
     net_days, _, _ = calculate_working_days(start_date, end_date, database_session)
     if net_days <= Decimal("0.0"):
         raise ZeroWorkingDaysError(
@@ -257,7 +236,6 @@ def apply_leave(
             f"(dates fall entirely on weekends or declared company holidays)."
         )
 
-    # 4. Determine financial year & fetch balance
     fy = compute_financial_year(start_date)
     balance = get_leave_balance(sanitized_emp_id, fy, database_session)
     if not balance:
@@ -265,13 +243,11 @@ def apply_leave(
             f"No leave balance ledger found for employee '{sanitized_emp_id}' in {fy}."
         )
 
-    # 5. Check balance
     available_balance = get_available_balance_for_type(balance, sanitized_type_code)
     new_request_id = generate_next_leave_request_id(database_session)
 
     if available_balance < net_days:
         if auto_reject_if_insufficient:
-            # Create as Rejected directly
             rejection_note = (
                 f"Auto-Rejected: Insufficient {sanitized_type_code} balance "
                 f"(Required: {net_days}, Available: {available_balance})."
@@ -300,7 +276,6 @@ def apply_leave(
                 f"Requested: {net_days} day(s), Available: {available_balance} day(s)."
             )
 
-    # 6. Balance sufficient: Lock pending days and create Pending request
     balance.pending_days = balance.pending_days + net_days
 
     leave_request = LeaveRequest(
@@ -323,9 +298,6 @@ def apply_leave(
     return leave_request
 
 
-# ==============================================================================
-# 4. APPROVE LEAVE WORKFLOW
-# ==============================================================================
 def approve_leave(
     leave_request_id: str,
     approver_id: str,
@@ -355,7 +327,6 @@ def approve_leave(
             f"current status is '{leave_request.status}', expected 'Pending'."
         )
 
-    # Fetch balance
     fy = compute_financial_year(leave_request.start_date)
     balance = get_leave_balance(leave_request.employee_id, fy, database_session)
     if not balance:
@@ -363,7 +334,6 @@ def approve_leave(
             f"No leave balance ledger found for employee '{leave_request.employee_id}' in {fy}."
         )
 
-    # Deduct days based on leave type
     days = leave_request.days
     code = leave_request.leave_type_code.upper()
 
@@ -377,10 +347,8 @@ def approve_leave(
         balance.el_used_fy = balance.el_used_fy + days
         balance.el_balance = balance.el_balance - days
 
-    # Release pending days lock
     balance.pending_days = max(Decimal("0.0"), balance.pending_days - days)
 
-    # Mark request as Approved
     leave_request.status = "Approved"
     leave_request.approver_id = approver_id.strip()
     leave_request.decided_on = date.today()
@@ -390,9 +358,6 @@ def approve_leave(
     return leave_request
 
 
-# ==============================================================================
-# 5. REJECT LEAVE WORKFLOW
-# ==============================================================================
 def reject_leave(
     leave_request_id: str,
     approver_id: str,
@@ -419,13 +384,11 @@ def reject_leave(
             f"current status is '{leave_request.status}', expected 'Pending'."
         )
 
-    # Release pending days lock from balance
     fy = compute_financial_year(leave_request.start_date)
     balance = get_leave_balance(leave_request.employee_id, fy, database_session)
     if balance:
         balance.pending_days = max(Decimal("0.0"), balance.pending_days - leave_request.days)
 
-    # Mark request as Rejected
     leave_request.status = "Rejected"
     leave_request.approver_id = approver_id.strip()
     leave_request.decided_on = date.today()
