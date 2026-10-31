@@ -10,11 +10,9 @@ from app.database import DatabaseSessionFactory
 from app.models.invoice import Invoice, Client
 
 def export_receivables_to_csv():
-    target_directories = ["exports", os.path.join("data", "exports")]
-    for target_dir in target_directories:
-        os.makedirs(target_dir, exist_ok=True)
-    
-    csv_file_paths = [os.path.join(td, "receivables.csv") for td in target_directories]
+    target_dir = os.path.join("data", "exports")
+    os.makedirs(target_dir, exist_ok=True)
+    csv_file_path = os.path.join(target_dir, "receivables.csv")
     
     database_session = DatabaseSessionFactory()
     try:
@@ -35,31 +33,30 @@ def export_receivables_to_csv():
             .all()
         )
         
-        for csv_file_path in csv_file_paths:
-            with open(csv_file_path, mode="w", newline="", encoding="utf-8") as file_handle:
-                writer = csv.writer(file_handle)
+        with open(csv_file_path, mode="w", newline="", encoding="utf-8") as file_handle:
+            writer = csv.writer(file_handle)
+            writer.writerow([
+                "client_name",
+                "invoice_number",
+                "invoice_date",
+                "due_date",
+                "total_amount",
+                "amount_paid",
+                "balance_due",
+                "status",
+            ])
+            for record in query_results:
                 writer.writerow([
-                    "client_name",
-                    "invoice_number",
-                    "invoice_date",
-                    "due_date",
-                    "total_amount",
-                    "amount_paid",
-                    "balance_due",
-                    "status",
+                    record.client_name,
+                    record.invoice_number,
+                    record.invoice_date.strftime("%Y-%m-%d"),
+                    record.due_date.strftime("%Y-%m-%d"),
+                    f"{record.total_amount:.2f}",
+                    f"{record.amount_paid:.2f}",
+                    f"{record.balance_due:.2f}",
+                    record.status,
                 ])
-                for record in query_results:
-                    writer.writerow([
-                        record.client_name,
-                        record.invoice_number,
-                        record.invoice_date.strftime("%Y-%m-%d"),
-                        record.due_date.strftime("%Y-%m-%d"),
-                        f"{record.total_amount:.2f}",
-                        f"{record.amount_paid:.2f}",
-                        f"{record.balance_due:.2f}",
-                        record.status,
-                    ])
-            print(f"Exported {len(query_results)} records to {csv_file_path}")
+        print(f"Exported {len(query_results)} records to {csv_file_path}")
     finally:
         database_session.close()
 
