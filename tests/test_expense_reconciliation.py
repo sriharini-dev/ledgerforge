@@ -1,10 +1,3 @@
-"""
-Unit Tests for Expense Reconciliation and Spend Reporting (Task 11 Phase 5).
-Verifies:
-1. Monthly totals match the CSV with 0.00 difference across all periods.
-2. Spend by vendor and month aggregates correctly.
-"""
-
 import pytest
 from decimal import Decimal
 from app.database import DatabaseSessionFactory
@@ -12,10 +5,6 @@ from app.services.spend_report_service import SpendReportService
 
 
 def test_monthly_totals_match_csv():
-    """
-    Completion Checklist Item:
-    [X] Monthly totals match the CSV
-    """
     with DatabaseSessionFactory() as session:
         service = SpendReportService(session)
         result = service.reconcile_monthly_totals_with_csv()
@@ -31,7 +20,6 @@ def test_monthly_totals_match_csv():
 
 
 def test_spend_report_by_vendor_and_month():
-    """Ensure spend report by vendor and month aggregates properly."""
     with DatabaseSessionFactory() as session:
         service = SpendReportService(session)
         report = service.generate_spend_by_vendor_and_month(target_month="2025-04")

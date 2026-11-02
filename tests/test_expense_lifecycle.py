@@ -1,11 +1,3 @@
-"""
-Unit Tests for Expense Bill Lifecycle & Separation of Duties (Task 11 Phase 3).
-Verifies that:
-1. Bills transition smoothly through SUBMITTED -> APPROVED -> PAID.
-2. A bill cannot be paid before approval.
-3. Separation of duties prevents the creator from approving their own bill.
-"""
-
 import pytest
 from datetime import date
 from decimal import Decimal
@@ -23,7 +15,6 @@ from app.services.expense_service import (
 
 @pytest.fixture(autouse=True)
 def clean_test_expenses():
-    """Ensure test expenses are removed before and after each test run."""
     with DatabaseSessionFactory() as session:
         session.query(Expense).filter(Expense.expense_id.like("EXP-TEST%")).delete()
         session.commit()
@@ -40,16 +31,10 @@ def lifecycle_service():
 
 
 def test_bill_cannot_be_paid_before_approval(lifecycle_service):
-    """
-    Completion Checklist Item:
-    [X] A bill cannot be paid before approval.
-    """
     with DatabaseSessionFactory() as session:
         service = ExpenseBillLifecycleService(session)
 
-        # 1. Submit a fresh bill
         test_bill_id = "EXP-TEST-UNAPPROVED-01"
-        # Cleanup if exists
         existing = session.query(Expense).filter(Expense.expense_id == test_bill_id).first()
         if existing:
             session.delete(existing)
@@ -69,11 +54,9 @@ def test_bill_cannot_be_paid_before_approval(lifecycle_service):
             department_id="D09",
         )
 
-        # Verify initial status is SUBMITTED
         bill = session.query(Expense).filter(Expense.expense_id == test_bill_id).first()
         assert bill.status == "SUBMITTED"
 
-        # 2. Attempt to pay before approval -> MUST RAISE UnapprovedBillPaymentException
         with pytest.raises(UnapprovedBillPaymentException) as exc_info:
             service.pay_expense_bill(
                 expense_id=test_bill_id,
@@ -83,16 +66,11 @@ def test_bill_cannot_be_paid_before_approval(lifecycle_service):
 
         assert "A bill cannot be paid before approval" in str(exc_info.value)
 
-        # Ensure status was not altered
         session.refresh(bill)
         assert bill.status == "SUBMITTED"
 
 
 def test_separation_of_duties_prevents_self_approval():
-    """
-    Think for Yourself Requirement:
-    Creator and Approver cannot be the same person (Four-Eyes Principle).
-    """
     with DatabaseSessionFactory() as session:
         service = ExpenseBillLifecycleService(session)
 
@@ -116,18 +94,16 @@ def test_separation_of_duties_prevents_self_approval():
             department_id="D09",
         )
 
-        # Same employee tries to approve -> MUST RAISE SeparationOfDutiesViolationException
         with pytest.raises(SeparationOfDutiesViolationException) as exc_info:
             service.approve_expense_bill(
                 expense_id=test_bill_id,
-                approver_employee_id="EMP-0148"  # Same as submitted_by!
+                approver_employee_id="EMP-0148"
             )
 
         assert "Separation of Duties" in str(exc_info.value)
 
 
 def test_happy_path_bill_flow_submitted_to_approved_to_paid():
-    """Verify standard legitimate workflow: Submit -> Approved by Manager -> Paid."""
     with DatabaseSessionFactory() as session:
         service = ExpenseBillLifecycleService(session)
 
@@ -137,7 +113,6 @@ def test_happy_path_bill_flow_submitted_to_approved_to_paid():
             session.delete(existing)
             session.commit()
 
-        # Step 1: Submit by employee EMP-0148
         bill = service.submit_expense_bill(
             expense_id=test_bill_id,
             vendor_id="V-001",
@@ -154,7 +129,6 @@ def test_happy_path_bill_flow_submitted_to_approved_to_paid():
         assert bill.status == "SUBMITTED"
         assert str(bill.total_amount) == "23600.00"
 
-        # Step 2: Approve by manager EMP-0121 (different person)
         approved_bill = service.approve_expense_bill(
             expense_id=test_bill_id,
             approver_employee_id="EMP-0121"
@@ -162,7 +136,6 @@ def test_happy_path_bill_flow_submitted_to_approved_to_paid():
         assert approved_bill.status == "APPROVED"
         assert approved_bill.approved_by == "EMP-0121"
 
-        # Step 3: Pay by finance
         paid_bill = service.pay_expense_bill(
             expense_id=test_bill_id,
             payment_date=date(2025, 4, 10),

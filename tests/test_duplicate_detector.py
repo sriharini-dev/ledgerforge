@@ -1,10 +1,3 @@
-"""
-Unit Tests for Duplicate Bill Detection Engine (Task 11 Phase 6).
-Completion Checklist Item:
-[X] Duplicate detector has a test
-Evidence for your report: Duplicate detector test
-"""
-
 import pytest
 from datetime import date
 from decimal import Decimal
@@ -16,7 +9,6 @@ from app.services.duplicate_detector import DuplicateBillDetectorService
 
 @pytest.fixture(autouse=True)
 def clean_test_expenses():
-    """Ensure test expenses are removed before and after each test run."""
     with DatabaseSessionFactory() as session:
         session.query(Expense).filter(Expense.expense_id.like("EXP-TEST%")).delete()
         session.commit()
@@ -27,15 +19,12 @@ def clean_test_expenses():
 
 
 def test_exact_reference_duplicate_detected():
-    """Detect duplicate when same vendor submits identical bill reference."""
     with DatabaseSessionFactory() as session:
         detector = DuplicateBillDetectorService(session)
 
-        # Baseline bill in DB
         sample = session.query(Expense).filter(Expense.expense_id == "EXP-00001").first()
         assert sample is not None
 
-        # Candidate bill with same vendor and same bill reference
         result = detector.check_for_duplicate(
             vendor_id=sample.vendor_id,
             bill_reference=sample.bill_reference,
@@ -50,11 +39,9 @@ def test_exact_reference_duplicate_detected():
 
 
 def test_likely_duplicate_same_amount_and_date_window_detected():
-    """Detect duplicate when same vendor has another bill with identical amount within 30 days."""
     with DatabaseSessionFactory() as session:
         detector = DuplicateBillDetectorService(session)
 
-        # Insert baseline bill
         test_bill_id = "EXP-TEST-DUP-BASE-01"
         base_bill = Expense(
             expense_id=test_bill_id,
@@ -74,7 +61,6 @@ def test_likely_duplicate_same_amount_and_date_window_detected():
         session.add(base_bill)
         session.commit()
 
-        # Candidate bill: Same vendor V-003, different ref number, same amount Rs.29,500, 4 days later
         result = detector.check_for_duplicate(
             vendor_id="V-003",
             bill_reference="REF-NEW-DIFFERENT-102",
@@ -91,14 +77,11 @@ def test_likely_duplicate_same_amount_and_date_window_detected():
 
 
 def test_different_vendor_same_amount_not_flagged_as_duplicate():
-    """Different vendors with the same routine amount (e.g. standard monthly rent) should NOT be flagged."""
     with DatabaseSessionFactory() as session:
         detector = DuplicateBillDetectorService(session)
 
-        # Baseline bill in EXP-00001 is for vendor V-002 with total 83367.00
         sample = session.query(Expense).filter(Expense.expense_id == "EXP-00001").first()
 
-        # Same amount, but different vendor V-009
         result = detector.check_for_duplicate(
             vendor_id="V-009",
             bill_reference="DIFFERENT-REF-999",
@@ -111,13 +94,11 @@ def test_different_vendor_same_amount_not_flagged_as_duplicate():
 
 
 def test_same_vendor_outside_date_window_not_flagged():
-    """Bills for recurring expenses 90 days apart should not be flagged as duplicates."""
     with DatabaseSessionFactory() as session:
         detector = DuplicateBillDetectorService(session)
 
         sample = session.query(Expense).filter(Expense.expense_id == "EXP-00001").first()
 
-        # Same vendor and same amount, but 90 days later
         future_date = date(2025, 7, 10)
         result = detector.check_for_duplicate(
             vendor_id=sample.vendor_id,
