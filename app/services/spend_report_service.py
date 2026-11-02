@@ -1,11 +1,3 @@
-"""
-Spend Report & Monthly Reconciliation Service (Task 11 Phase 5).
-Provides:
-1. Spend reports aggregated by Vendor and Month.
-2. Reconciliation between database expenses and canonical expenses.csv,
-   verifying that monthly variance is 0.00 across all periods.
-"""
-
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import List, Dict, Any, Optional
@@ -22,11 +14,6 @@ TWO_DECIMAL_PLACES = Decimal("0.01")
 
 
 class SpendReportService:
-    """
-    Analyzes vendor expenditure, generates breakdown reports by vendor and month,
-    and reconciles monthly financial totals against original audit source files.
-    """
-
     def __init__(
         self,
         database_session: Session,
@@ -48,10 +35,6 @@ class SpendReportService:
         target_month: Optional[str] = None,
         target_vendor_id: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
-        """
-        Produce detailed spend report aggregated by Vendor and Calendar Month.
-        Returns list of records with vendor name, bill count, net spend, tax, and total.
-        """
         query = (
             self.database_session.query(
                 Expense.vendor_id,
@@ -66,7 +49,6 @@ class SpendReportService:
 
         records = query.all()
 
-        # Group in memory by (month, vendor_id, vendor_name)
         aggregated = defaultdict(lambda: {
             "bill_count": 0,
             "amount_excl_gst": Decimal("0.00"),
@@ -102,14 +84,6 @@ class SpendReportService:
         return report_rows
 
     def reconcile_monthly_totals_with_csv(self) -> Dict[str, Any]:
-        """
-        Completion Checklist Item:
-        [X] Monthly totals match the CSV
-        
-        Compares monthly expense totals in the database against expenses.csv.
-        Returns a full comparison ledger dictionary and boolean pass status.
-        """
-        # 1. Read canonical CSV monthly sums
         csv_monthly_sums = defaultdict(Decimal)
         csv_row_counts = defaultdict(int)
 
@@ -123,7 +97,6 @@ class SpendReportService:
                 csv_monthly_sums[month] += self._quantize(row["total_amount"])
                 csv_row_counts[month] += 1
 
-        # 2. Read database monthly sums
         db_monthly_sums = defaultdict(Decimal)
         db_row_counts = defaultdict(int)
 
@@ -133,7 +106,6 @@ class SpendReportService:
             db_monthly_sums[month] += self._quantize(exp.total_amount)
             db_row_counts[month] += 1
 
-        # 3. Perform comparison across all distinct months
         all_months = sorted(set(csv_monthly_sums.keys()) | set(db_monthly_sums.keys()))
         comparison_table = []
         all_matched = True

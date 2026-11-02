@@ -1,9 +1,3 @@
-"""
-Data Loader Script for Vendors and Operational Expense Bills (Task 11).
-Ingests vendors.csv and expenses.csv from the canonical dataset into the SQLite/PostgreSQL database.
-Provides clean conversion of dates, high-precision Decimals, and status mappings.
-"""
-
 from pathlib import Path
 import sys
 from decimal import Decimal
@@ -12,7 +6,6 @@ from typing import Dict, Any, Optional
 import pandas as pd
 from sqlalchemy.orm import Session
 
-# Add project root to sys.path
 PROJECT_ROOT_DIRECTORY = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT_DIRECTORY))
@@ -25,7 +18,6 @@ CANONICAL_DATA_DIRECTORY = Path(r"D:\growmar\Python Developer-20261020T070723Z-1
 
 
 def parse_date_safe(date_string: Any) -> Optional[datetime.date]:
-    """Safely parse YYYY-MM-DD date strings, handling NaN and empty values."""
     if pd.isna(date_string) or not str(date_string).strip():
         return None
     try:
@@ -35,7 +27,6 @@ def parse_date_safe(date_string: Any) -> Optional[datetime.date]:
 
 
 def parse_decimal_safe(amount_value: Any) -> Decimal:
-    """Safely convert numeric and float values to high-precision Decimal with 2 decimal places."""
     if pd.isna(amount_value) or amount_value is None:
         return Decimal("0.00")
     return Decimal(str(amount_value))
@@ -46,9 +37,6 @@ def load_vendor_and_expense_datasets(
     source_directory_path: Path = CANONICAL_DATA_DIRECTORY,
     verbose: bool = True
 ) -> Dict[str, Any]:
-    """
-    Ingest vendors and expenses CSV datasets into the database.
-    """
     vendors_csv_file_path = source_directory_path / "vendors.csv"
     expenses_csv_file_path = source_directory_path / "expenses.csv"
 
@@ -60,7 +48,6 @@ def load_vendor_and_expense_datasets(
     vendors_dataframe = pd.read_csv(vendors_csv_file_path)
     expenses_dataframe = pd.read_csv(expenses_csv_file_path)
 
-    # 1. Ingest Vendors
     inserted_vendors_count = 0
     for _, row in vendors_dataframe.iterrows():
         existing_vendor = (
@@ -83,7 +70,6 @@ def load_vendor_and_expense_datasets(
 
     database_session.flush()
 
-    # 2. Ingest Expenses
     inserted_expenses_count = 0
     for _, row in expenses_dataframe.iterrows():
         existing_expense = (

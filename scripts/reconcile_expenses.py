@@ -1,8 +1,3 @@
-"""
-CLI Verification Tool: Reconcile Expenses Dataset with Database (Task 11).
-Generates the Evidence Monthly Comparison Table and checks for exact 0.00 difference.
-"""
-
 from pathlib import Path
 import sys
 
