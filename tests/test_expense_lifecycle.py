@@ -21,6 +21,18 @@ from app.services.expense_service import (
 )
 
 
+@pytest.fixture(autouse=True)
+def clean_test_expenses():
+    """Ensure test expenses are removed before and after each test run."""
+    with DatabaseSessionFactory() as session:
+        session.query(Expense).filter(Expense.expense_id.like("EXP-TEST%")).delete()
+        session.commit()
+    yield
+    with DatabaseSessionFactory() as session:
+        session.query(Expense).filter(Expense.expense_id.like("EXP-TEST%")).delete()
+        session.commit()
+
+
 @pytest.fixture
 def lifecycle_service():
     with DatabaseSessionFactory() as session:
