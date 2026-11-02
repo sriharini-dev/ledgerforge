@@ -1,22 +1,14 @@
-"""
-Expense Model: Represents operational expenses and vendor bills.
-Enforces the bill lifecycle (SUBMITTED -> APPROVED -> PAID), tracking submitter,
-approver (Separation of Duties), and double-entry ledger postings.
-"""
-
-from decimal import Decimal
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Optional
 from sqlalchemy import (
     Column,
-    String,
-    Integer,
-    Numeric,
     Date,
     DateTime,
     ForeignKey,
-    Index,
-    CheckConstraint,
+    Integer,
+    Numeric,
+    String,
 )
 from sqlalchemy.orm import relationship
 
@@ -24,10 +16,6 @@ from app.database import Base
 
 
 class Expense(Base):
-    """
-    Blueprint representing vendor bills and operational expenditure records.
-    Controls the flow from submission to manager approval to financial disbursement.
-    """
     __tablename__ = "expenses"
 
     expense_id = Column(String(50), primary_key=True, index=True)
@@ -37,34 +25,41 @@ class Expense(Base):
     bill_reference = Column(String(100), nullable=False, index=True)
     description = Column(String(255), nullable=True)
     department_id = Column(String(10), ForeignKey("departments.department_id"), nullable=True, index=True)
-    
-    # Financial breakdown using high precision Decimal
+
     amount_excl_gst = Column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     gst_rate_percent = Column(Numeric(5, 2), nullable=False, default=Decimal("0.00"))
     gst_amount = Column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     total_amount = Column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
-    
-    # Timelines and lifecycle status
+
     due_date = Column(Date, nullable=False)
     paid_date = Column(Date, nullable=True)
     status = Column(String(30), nullable=False, default="SUBMITTED", index=True)
     payment_mode = Column(String(50), nullable=True)
-    
-    # Internal controls & Separation of Duties tracking
+
     submitted_by = Column(String(10), ForeignKey("employees.employee_id"), nullable=True, index=True)
     approved_by = Column(String(10), ForeignKey("employees.employee_id"), nullable=True, index=True)
-    
-    # Dual-phase ledger posting tracking identifiers
+
     ledger_entry_id = Column(String(50), nullable=True, index=True)
     payment_ledger_entry_id = Column(String(50), nullable=True, index=True)
-    
+
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
-    # Relationships
     vendor = relationship("Vendor", back_populates="expenses")
     department = relationship("Department")
     submitter = relationship("Employee", foreign_keys=[submitted_by])
     approver = relationship("Employee", foreign_keys=[approved_by])
+
+    @property
+    def is_submitted(self) -> bool:
+        return self.status == "SUBMITTED"
+
+    @property
+    def is_approved(self) -> bool:
+        return self.status == "APPROVED"
+
+    @property
+    def is_paid(self) -> bool:
+        return self.status == "PAID"
 
     def __repr__(self) -> str:
         return (
