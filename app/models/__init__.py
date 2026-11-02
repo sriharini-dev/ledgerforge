@@ -9,6 +9,8 @@ from .holiday import Holiday
 from .leave import LeaveType, LeaveBalance, LeaveRequest
 from .attendance import Attendance
 from .invoice import Client, Invoice, InvoiceItem, InvoicePayment
+from .vendor import Vendor
+from .expense import Expense
 
 __all__ = [
     "Department",
@@ -27,4 +29,6 @@ __all__ = [
     "Invoice",
     "InvoiceItem",
     "InvoicePayment",
+    "Vendor",
+    "Expense",
 ]

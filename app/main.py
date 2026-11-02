@@ -5,11 +5,12 @@ from app.routers.salary import salary_router
 from app.routers.attendance import attendance_router
 from app.routers.leaves import leaves_router
 from app.routers.payslips import router as payslips_router
+from app.routers.expenses import expenses_router
 
 app = FastAPI(
     title="LedgerForge API",
-    version="0.0.1",
-    description="Enterprise Workforce, Compensation, Time & Attendance Management API",
+    version="0.3.1",
+    description="Enterprise Workforce, Compensation, General Ledger, Invoicing, and Expense Management API",
 )
 
 app.include_router(employees_router)
@@ -17,6 +18,7 @@ app.include_router(salary_router)
 app.include_router(attendance_router)
 app.include_router(leaves_router)
 app.include_router(payslips_router)
+app.include_router(expenses_router)
 
 
 @app.get("/health", tags=["System"])
