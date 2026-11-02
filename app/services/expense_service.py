@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.vendor import Vendor
 from app.models.expense import Expense
 from app.models.employee import Employee
+from app.models.role import Role
 
 TWO_DECIMAL_PLACES = Decimal("0.01")
 
@@ -23,6 +24,10 @@ class UnapprovedBillPaymentException(ValueError):
 
 
 class SeparationOfDutiesViolationException(PermissionError):
+    pass
+
+
+class UnauthorizedApproverRoleException(PermissionError):
     pass
 
 
@@ -146,6 +151,19 @@ class ExpenseBillLifecycleService:
         )
         if not approver:
             raise KeyError(f"Approver employee '{approver_employee_id}' does not exist.")
+
+        approver_role = (
+            self.database_session.query(Role)
+            .filter(Role.role_id == approver.role_id)
+            .first()
+        )
+        allowed_keywords = ["manager", "head", "director", "vp", "lead", "officer", "chief"]
+        role_title = approver_role.role_title.lower() if approver_role else ""
+        if not any(keyword in role_title for keyword in allowed_keywords):
+            raise UnauthorizedApproverRoleException(
+                f"Unauthorized Approver: Employee '{approver_employee_id}' has role '{approver_role.role_title if approver_role else 'Unknown'}'. "
+                f"Only designated managers, department heads, and directors can approve expense bills."
+            )
 
         expense.status = "APPROVED"
         expense.approved_by = approver_employee_id

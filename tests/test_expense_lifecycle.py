@@ -9,6 +9,7 @@ from app.services.expense_service import (
     ExpenseBillLifecycleService,
     UnapprovedBillPaymentException,
     SeparationOfDutiesViolationException,
+    UnauthorizedApproverRoleException,
     InvalidExpenseStatusTransitionError,
 )
 
@@ -101,6 +102,39 @@ def test_separation_of_duties_prevents_self_approval():
             )
 
         assert "Separation of Duties" in str(exc_info.value)
+
+
+def test_non_manager_cannot_approve_bill():
+    with DatabaseSessionFactory() as session:
+        service = ExpenseBillLifecycleService(session)
+
+        test_bill_id = "EXP-TEST-NON-MGR-01"
+        existing = session.query(Expense).filter(Expense.expense_id == test_bill_id).first()
+        if existing:
+            session.delete(existing)
+            session.commit()
+
+        service.submit_expense_bill(
+            expense_id=test_bill_id,
+            vendor_id="V-001",
+            expense_date=date(2025, 4, 1),
+            due_date=date(2025, 4, 15),
+            bill_reference="TEST-REF-NONMGR",
+            category_account=5101,
+            amount_excl_gst=Decimal("5000.00"),
+            gst_rate_percent=Decimal("18.00"),
+            submitted_by="EMP-0148",
+            description="Team equipment",
+            department_id="D09",
+        )
+
+        with pytest.raises(UnauthorizedApproverRoleException) as exc_info:
+            service.approve_expense_bill(
+                expense_id=test_bill_id,
+                approver_employee_id="EMP-0016"
+            )
+
+        assert "Unauthorized Approver" in str(exc_info.value)
 
 
 def test_happy_path_bill_flow_submitted_to_approved_to_paid():

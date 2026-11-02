@@ -100,7 +100,31 @@ def test_api_error_flow_2_self_approval_returns_403_forbidden():
     assert "Separation of Duties Security Violation" in approve_res.json()["detail"]
 
 
-def test_api_error_flow_3_duplicate_bill_returns_409_conflict():
+def test_api_error_flow_3_non_manager_approval_returns_403_forbidden():
+    test_id = "EXP-API-ERR-03"
+
+    client.post("/expenses/submit", json={
+        "expense_id": test_id,
+        "vendor_id": "V-001",
+        "expense_date": "2025-04-01",
+        "due_date": "2025-04-15",
+        "bill_reference": "BILL-API-ERR-03",
+        "category_account": 5101,
+        "amount_excl_gst": 7000.00,
+        "gst_rate_percent": 18.00,
+        "submitted_by": "EMP-0148",
+        "department_id": "D09"
+    })
+
+    approve_res = client.post(f"/expenses/{test_id}/approve", json={
+        "approver_employee_id": "EMP-0016"
+    })
+
+    assert approve_res.status_code == 403
+    assert "Manager Authorization Required" in approve_res.json()["detail"]
+
+
+def test_api_error_flow_4_duplicate_bill_returns_409_conflict():
     dup_res = client.post("/expenses/check-duplicate", json={
         "vendor_id": "V-002",
         "bill_reference": "BILL-2504-9791",

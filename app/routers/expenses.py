@@ -8,6 +8,7 @@ from app.services.expense_service import (
     ExpenseBillLifecycleService,
     UnapprovedBillPaymentException,
     SeparationOfDutiesViolationException,
+    UnauthorizedApproverRoleException,
     InvalidExpenseStatusTransitionError,
     ExpenseBillNotFoundError,
     InvalidExpenseAmountException,
@@ -65,7 +66,7 @@ def submit_bill(
 
 @expenses_router.post(
     "/{expense_id}/approve",
-    summary="2. Approve a Submitted Bill (Separation of Duties Check)"
+    summary="2. Approve a Submitted Bill (Manager Only & Separation of Duties Check)"
 )
 def approve_bill(
     expense_id: str,
@@ -87,10 +88,14 @@ def approve_bill(
     except ExpenseBillNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     except SeparationOfDutiesViolationException as e:
-        # HTTP 403 Forbidden: You cannot approve your own bill!
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Separation of Duties Security Violation: {str(e)}"
+        )
+    except UnauthorizedApproverRoleException as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Manager Authorization Required: {str(e)}"
         )
     except InvalidExpenseStatusTransitionError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -124,7 +129,6 @@ def pay_bill(
     except ExpenseBillNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     except UnapprovedBillPaymentException as e:
-        # HTTP 400 Bad Request: Bill cannot be paid before approval!
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Payment Quarantine Violation: {str(e)}"
