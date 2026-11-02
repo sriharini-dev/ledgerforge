@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 
 class ExpenseSubmissionSchema(BaseModel):
-    expense_id: str = Field(..., json_schema_extra={"example": "EXP-TEST-001"})
+    expense_id: Optional[str] = Field(default=None, json_schema_extra={"example": "EXP-TEST-001"})
     vendor_id: str = Field(..., json_schema_extra={"example": "V-001"})
     expense_date: date = Field(..., json_schema_extra={"example": "2025-04-01"})
     due_date: date = Field(..., json_schema_extra={"example": "2025-04-15"})
