@@ -43,15 +43,29 @@ class RunAlreadyReversedException(ValueError):
     pass
 
 
+_shared_ledger_service = None
+
+
 class PayrollRunService:
+    @classmethod
+    def reset_shared_ledger_service(cls):
+        global _shared_ledger_service
+        _shared_ledger_service = None
+
     def __init__(
         self,
         database_session: Session,
         ledger_service: Optional[DoubleEntryLedgerService] = None,
         canonical_data_dir: Optional[Path] = None
     ):
+        global _shared_ledger_service
         self.database_session = database_session
-        self.ledger_service = ledger_service or DoubleEntryLedgerService()
+        if ledger_service is not None:
+            self.ledger_service = ledger_service
+        else:
+            if _shared_ledger_service is None:
+                _shared_ledger_service = DoubleEntryLedgerService()
+            self.ledger_service = _shared_ledger_service
         self.canonical_data_dir = canonical_data_dir or CANONICAL_DATA_DIRECTORY
 
     @staticmethod
