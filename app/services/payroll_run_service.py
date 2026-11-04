@@ -285,22 +285,26 @@ class PayrollRunService:
                     f"Idempotency violation: Key '{idempotency_key}' was already used for run '{existing_key_run.run_id}'."
                 )
 
-        journal_entry = self.ledger_service.post_monthly_payroll_run_to_ledger(
-            payroll_run_identifier=run.run_id,
-            posting_transaction_date=run.period_end,
-            authorized_payroll_operator=approver_id,
-        )
+        try:
+            journal_entry = self.ledger_service.post_monthly_payroll_run_to_ledger(
+                payroll_run_identifier=run.run_id,
+                posting_transaction_date=run.period_end,
+                authorized_payroll_operator=approver_id,
+            )
 
-        run.journal_entry_id = journal_entry.entry_id
-        run.status = "APPROVED"
-        run.approved_by = approver_id
-        run.approved_at = datetime.utcnow()
-        if idempotency_key:
-            run.idempotency_key = idempotency_key
+            run.journal_entry_id = journal_entry.entry_id
+            run.status = "APPROVED"
+            run.approved_by = approver_id
+            run.approved_at = datetime.utcnow()
+            if idempotency_key:
+                run.idempotency_key = idempotency_key
 
-        self.database_session.commit()
-        self.database_session.refresh(run)
-        return run
+            self.database_session.commit()
+            self.database_session.refresh(run)
+            return run
+        except Exception:
+            self.database_session.rollback()
+            raise
 
     def reverse_payroll_run(
         self,
@@ -328,14 +332,18 @@ class PayrollRunService:
                 f"Cannot reverse run '{run_id}' because it has not been posted to the ledger (Status: '{run.status}')."
             )
 
-        reversal_entry = self.ledger_service.reverse_journal_entry(
-            target_entry_identifier=run.journal_entry_id,
-            reversal_execution_date=date.today(),
-            reversal_reason_justification=reversal_reason,
-            authorized_operator_identifier=operator_id,
-        )
+        try:
+            reversal_entry = self.ledger_service.reverse_journal_entry(
+                target_entry_identifier=run.journal_entry_id,
+                reversal_execution_date=date.today(),
+                reversal_reason_justification=reversal_reason,
+                authorized_operator_identifier=operator_id,
+            )
 
-        run.status = "REVERSED"
-        self.database_session.commit()
-        self.database_session.refresh(run)
-        return run
+            run.status = "REVERSED"
+            self.database_session.commit()
+            self.database_session.refresh(run)
+            return run
+        except Exception:
+            self.database_session.rollback()
+            raise
