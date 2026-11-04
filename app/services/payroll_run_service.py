@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.payroll_run import PayrollRun, PayrollItem
 from app.models.employee import Employee
+from app.core.idempotency import IdempotencyGuard
 from app.services.ledger_service import DoubleEntryLedgerService
 from app.schemas.ledger_schema import (
     JournalEntryInsertionSchema,
@@ -268,22 +269,25 @@ class PayrollRunService:
                 f"Cannot approve draft run '{run_id}'. Run must be in 'PROCESSED' status."
             )
 
-        if run.status in ["APPROVED", "PAID"]:
-            raise DuplicatePayrollPostingException(
-                f"Duplicate posting rejected: Payroll for '{payroll_month}' is ALREADY posted "
-                f"under ledger entry '{run.journal_entry_id}' (Status: '{run.status}')."
-            )
+        IdempotencyGuard.ensure_status_not_posted(
+            status_value=run.status,
+            prohibited_statuses=["APPROVED", "PAID"],
+            resource_type="Payroll",
+            resource_id=payroll_month,
+            ledger_entry_id=run.journal_entry_id,
+            custom_error_class=DuplicatePayrollPostingException,
+        )
 
         if idempotency_key and run.idempotency_key and idempotency_key != run.idempotency_key:
-            existing_key_run = (
-                self.database_session.query(PayrollRun)
-                .filter(PayrollRun.idempotency_key == idempotency_key)
-                .first()
+            IdempotencyGuard.ensure_unique_key(
+                session=self.database_session,
+                model_class=PayrollRun,
+                key_field_name="idempotency_key",
+                key_value=idempotency_key,
+                record_id_field="run_id",
+                current_record_id=run.run_id,
+                custom_error_class=DuplicatePayrollPostingException,
             )
-            if existing_key_run:
-                raise DuplicatePayrollPostingException(
-                    f"Idempotency violation: Key '{idempotency_key}' was already used for run '{existing_key_run.run_id}'."
-                )
 
         try:
             journal_entry = self.ledger_service.post_monthly_payroll_run_to_ledger(
