@@ -4,6 +4,7 @@ from typing import List, Dict, Any, Optional
 from sqlalchemy.orm import Session
 
 from app.models.invoice import Invoice, InvoiceItem, InvoicePayment, Client
+from app.core.idempotency import IdempotencyGuard
 from app.services.ledger_service import DoubleEntryLedgerService
 from app.schemas.ledger_schema import (
     JournalEntryInsertionSchema,
@@ -59,11 +60,13 @@ class InvoicingLedgerPostingService:
                 f"and is strictly prohibited from posting to the general ledger."
             )
 
-        if invoice_instance.ledger_entry_id:
-            raise ValueError(
-                f"Duplicate posting rejected: Invoice '{invoice_record_identifier}' has already been posted "
-                f"under ledger entry '{invoice_instance.ledger_entry_id}'."
-            )
+        IdempotencyGuard.ensure_not_posted(
+            record=invoice_instance,
+            ledger_field_name="ledger_entry_id",
+            resource_type="Invoice",
+            resource_id=invoice_record_identifier,
+            custom_error_class=ValueError,
+        )
 
         total_receivable_amount = self._quantize_decimal(invoice_instance.total_amount)
         total_gst_liability_amount = self._quantize_decimal(invoice_instance.gst_amount)
@@ -147,11 +150,13 @@ class InvoicingLedgerPostingService:
         if not payment_instance:
             raise KeyError(f"Invoice payment '{payment_record_identifier}' does not exist.")
 
-        if payment_instance.ledger_entry_id:
-            raise ValueError(
-                f"Duplicate payment posting rejected: Payment '{payment_record_identifier}' already posted "
-                f"under ledger entry '{payment_instance.ledger_entry_id}'."
-            )
+        IdempotencyGuard.ensure_not_posted(
+            record=payment_instance,
+            ledger_field_name="ledger_entry_id",
+            resource_type="Payment",
+            resource_id=payment_record_identifier,
+            custom_error_class=ValueError,
+        )
 
         associated_invoice = (
             self.database_session.query(Invoice)
