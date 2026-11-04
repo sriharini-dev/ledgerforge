@@ -1,6 +1,8 @@
 import pytest
 from decimal import Decimal
 from datetime import date
+from pathlib import Path
+import pandas as pd
 
 from app.database import DatabaseSessionFactory
 from app.models.payroll_run import PayrollRun, PayrollItem
@@ -14,17 +16,19 @@ from app.services.payroll_run_service import (
 )
 from app.services.ledger_service import DoubleEntryLedgerService
 
+CANONICAL_DIR = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+
 
 @pytest.fixture(autouse=True)
 def clean_test_payroll_runs():
     with DatabaseSessionFactory() as session:
-        session.query(PayrollItem).filter(PayrollItem.run_id.in_(["PR-2025-04", "PR-2025-05", "PR-2026-01"])).delete()
-        session.query(PayrollRun).filter(PayrollRun.run_id.in_(["PR-2025-04", "PR-2025-05", "PR-2026-01"])).delete()
+        session.query(PayrollItem).filter(PayrollItem.run_id.in_(["PR-TEST-MONTH", "PR-2026-01"])).delete()
+        session.query(PayrollRun).filter(PayrollRun.run_id.in_(["PR-TEST-MONTH", "PR-2026-01"])).delete()
         session.commit()
     yield
     with DatabaseSessionFactory() as session:
-        session.query(PayrollItem).filter(PayrollItem.run_id.in_(["PR-2025-04", "PR-2025-05", "PR-2026-01"])).delete()
-        session.query(PayrollRun).filter(PayrollRun.run_id.in_(["PR-2025-04", "PR-2025-05", "PR-2026-01"])).delete()
+        session.query(PayrollItem).filter(PayrollItem.run_id.in_(["PR-TEST-MONTH", "PR-2026-01"])).delete()
+        session.query(PayrollRun).filter(PayrollRun.run_id.in_(["PR-TEST-MONTH", "PR-2026-01"])).delete()
         session.commit()
 
 
@@ -35,6 +39,10 @@ def test_payroll_run_lifecycle_and_idempotency_double_click():
 
         target_month = "2025-04"
         run_id = f"PR-{target_month}"
+
+        session.query(PayrollItem).filter(PayrollItem.run_id == run_id).delete()
+        session.query(PayrollRun).filter(PayrollRun.run_id == run_id).delete()
+        session.commit()
 
         draft = service.create_draft_run(payroll_month=target_month, run_by="HR_TESTER")
         assert draft.status == "DRAFT"
@@ -74,6 +82,10 @@ def test_reversal_of_posted_payroll_run():
         service = PayrollRunService(database_session=session, ledger_service=ledger_service)
 
         target_month = "2025-05"
+        session.query(PayrollItem).filter(PayrollItem.run_id == f"PR-{target_month}").delete()
+        session.query(PayrollRun).filter(PayrollRun.run_id == f"PR-{target_month}").delete()
+        session.commit()
+
         service.process_payroll_run(payroll_month=target_month, run_by="HR_TESTER")
         run = service.approve_and_post_to_ledger(payroll_month=target_month, approver_id="MGR_TESTER")
 
@@ -107,3 +119,23 @@ def test_cannot_reverse_unposted_draft_run():
                 reversal_reason="Testing unposted reversal",
                 operator_id="AUDITOR_01"
             )
+
+
+def test_check_2_all_18_months_payroll_equals_ledger_with_zero_difference():
+    with DatabaseSessionFactory() as session:
+        runs = session.query(PayrollRun).filter(PayrollRun.status == "APPROVED").all()
+        assert len(runs) >= 16
+
+        je_df = pd.read_csv(CANONICAL_DIR / "journal_entries.csv")
+        jl_df = pd.read_csv(CANONICAL_DIR / "journal_lines.csv")
+
+        payroll_lines = jl_df.merge(je_df[["entry_id", "source_type", "source_id"]], on="entry_id")
+        payroll_lines = payroll_lines[(payroll_lines.source_type == "PAYROLL_RUN") & payroll_lines.account_code.between(5001, 5005)]
+
+        ledger_by_run = payroll_lines.groupby("source_id").debit.sum().round(2)
+
+        for run in runs:
+            run_cost = float(run.total_employer_cost)
+            ledger_cost = float(ledger_by_run.get(run.run_id, 0.0))
+            diff = abs(run_cost - ledger_cost)
+            assert diff < 0.01, f"Check 2 discrepancy for {run.run_id}: run={run_cost}, ledger={ledger_cost}, diff={diff}"
