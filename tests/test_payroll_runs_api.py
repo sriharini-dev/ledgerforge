@@ -6,6 +6,17 @@ from app.models.payroll_run import PayrollRun, PayrollItem
 
 client = TestClient(app)
 
+from app.core.security import create_access_token
+
+
+@pytest.fixture(autouse=True)
+def authenticate_client():
+    token = create_access_token(data={"sub": "USR-ADMIN-01", "role": "ADMIN"})
+    client.headers["Authorization"] = f"Bearer {token}"
+    yield
+    client.headers.pop("Authorization", None)
+
+
 
 @pytest.fixture(autouse=True)
 def clean_test_payroll_runs():

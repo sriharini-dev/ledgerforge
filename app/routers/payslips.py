@@ -45,7 +45,7 @@ def verify_payslip_access(
     if not x_user_id or not x_user_id.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication token required",
+            detail="Authentication required: Missing 'X-User-Id' header or bearer token.",
         )
 
     caller_id = x_user_id.strip()
