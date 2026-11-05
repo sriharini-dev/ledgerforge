@@ -12,6 +12,7 @@ from .invoice import Client, Invoice, InvoiceItem, InvoicePayment
 from .vendor import Vendor
 from .expense import Expense
 from .payroll_run import PayrollRun, PayrollItem
+from app.models.user import User
 
 __all__ = [
     "Department",
@@ -34,4 +35,5 @@ __all__ = [
     "Expense",
     "PayrollRun",
     "PayrollItem",
+    "User",
 ]
