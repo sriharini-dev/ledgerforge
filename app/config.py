@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     secret_key: str = "dev-only-change-me"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    
+    secret_key: str = "ledgerforge-super-secret-key-task-13-jwt-signing-2026"
+    access_token_expire_minutes: int = 30
 
 
 settings = Settings()
