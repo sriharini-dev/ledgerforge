@@ -1,6 +1,10 @@
 
 from pathlib import Path
 from typing import Optional, Dict, Any
+from sqlalchemy.orm import Session
+from app.database import get_database_session
+from app.core.auth_guard import get_current_user, security_scheme
+from fastapi.security import HTTPAuthorizationCredentials
 
 from fastapi import (
     APIRouter,
@@ -21,28 +25,33 @@ payslip_service = PayslipService()
 
 def verify_payslip_access(
     employee_id: str,
-    x_user_id: Optional[str] = Header(
-        None,
-        alias="X-User-Id",
-        description="Authenticated Caller Employee ID (e.g., 'EMP-0002')"
-    ),
-    x_user_role: Optional[str] = Header(
-        "employee",
-        alias="X-User-Role",
-        description="Role assigned to the caller (e.g., 'employee', 'hr', 'admin')"
-    )
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
+    database_session: Session = Depends(get_database_session),
+    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
+    x_user_role: Optional[str] = Header("employee", alias="X-User-Role"),
 ) -> bool:
+    if credentials:
+        current_user = get_current_user(credentials=credentials, database_session=database_session)
+        if current_user.role in ["ADMIN", "HR"]:
+            return True
+        if current_user.role == "EMPLOYEE":
+            if current_user.employee_id == employee_id:
+                return True
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Access forbidden: employee '{current_user.employee_id}' cannot view payslip for '{employee_id}'.",
+            )
+
     if not x_user_id or not x_user_id.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required: Missing 'X-User-Id' header."
+            detail="Authentication token required",
         )
 
     caller_id = x_user_id.strip()
     caller_role = (x_user_role or "employee").strip().lower()
 
-    authorized_admin_roles = {"hr", "admin", "payroll_admin", "super_admin"}
-    if caller_role in authorized_admin_roles:
+    if caller_role in {"hr", "admin", "payroll_admin", "super_admin"}:
         return True
 
     if caller_id == employee_id:
@@ -50,10 +59,7 @@ def verify_payslip_access(
 
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail=(
-            f"Refusal: User '{caller_id}' is not authorized to access "
-            f"the payslip of employee '{employee_id}'."
-        )
+        detail=f"Refusal: User '{caller_id}' is not authorized to access payslip of '{employee_id}'.",
     )
 
 

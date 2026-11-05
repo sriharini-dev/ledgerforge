@@ -19,6 +19,9 @@ from app.schemas.payroll_run_schema import (
     PayrollRunResponseSchema,
 )
 
+from app.core.auth_guard import require_role
+from typing import Any
+
 payroll_runs_router = APIRouter(prefix="/payroll-runs", tags=["Payroll Runs & Ledger Automation"])
 
 
@@ -32,6 +35,7 @@ def create_draft(
     payroll_month: str,
     run_by: str = "HR_ADMIN",
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
     service = PayrollRunService(database_session=session)
     try:
@@ -51,6 +55,7 @@ def process_run(
     payroll_month: str,
     run_by: str = "HR_ADMIN",
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
     service = PayrollRunService(database_session=session)
     try:
@@ -70,6 +75,7 @@ def approve_and_post(
     payroll_month: str,
     payload: Optional[PayrollRunApproveRequestSchema] = None,
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
     approver_id = payload.approver_id if payload else "MGR-0099"
     idempotency_key = payload.idempotency_key if payload else None
@@ -101,6 +107,7 @@ def reverse_run(
     payroll_month: str,
     payload: PayrollRunReverseRequestSchema,
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN"])),
 ):
     service = PayrollRunService(database_session=session)
     try:
@@ -125,6 +132,7 @@ def reverse_run(
 def get_run(
     payroll_month: str,
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
     run_id = f"PR-{payroll_month}"
     run = session.query(PayrollRun).filter(PayrollRun.run_id == run_id).first()

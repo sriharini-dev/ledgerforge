@@ -21,6 +21,8 @@ from app.schemas.expense_schema import (
     ExpensePaymentSchema,
     DuplicateCheckSchema,
 )
+from app.core.auth_guard import require_role
+from typing import Any
 
 expenses_router = APIRouter(prefix="/expenses", tags=["Expenses & Vendor Bills"])
 
@@ -33,6 +35,7 @@ expenses_router = APIRouter(prefix="/expenses", tags=["Expenses & Vendor Bills"]
 def submit_bill(
     payload: ExpenseSubmissionSchema,
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR", "EMPLOYEE"])),
 ):
     service = ExpenseBillLifecycleService(session)
     try:
@@ -72,6 +75,7 @@ def approve_bill(
     expense_id: str,
     payload: ExpenseApprovalSchema,
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
     service = ExpenseBillLifecycleService(session)
     try:
@@ -111,6 +115,7 @@ def pay_bill(
     expense_id: str,
     payload: ExpensePaymentSchema,
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
     service = ExpenseBillLifecycleService(session)
     try:
@@ -142,6 +147,7 @@ def pay_bill(
 def check_duplicate(
     payload: DuplicateCheckSchema,
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
     detector = DuplicateBillDetectorService(session)
     result = detector.check_for_duplicate(
@@ -167,6 +173,7 @@ def check_duplicate(
 )
 def view_reconciliation(
     session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
     service = SpendReportService(session)
     return service.reconcile_monthly_totals_with_csv()
