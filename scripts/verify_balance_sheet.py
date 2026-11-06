@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""
-Verification script for Balance Sheet and Accounting Equation.
-Validates: Assets = Liabilities + Equity + Current Profit (Difference == 0.00).
-"""
 import sys
 from pathlib import Path
 from decimal import Decimal
@@ -29,7 +25,6 @@ def main():
     print(f"Is Balanced                  : {bs.is_balanced}")
     print("=" * 70)
 
-    # Detailed assertion
     assert bs.is_balanced, f"Balance sheet does not balance! Diff: {bs.difference}"
     assert abs(bs.difference) == Decimal("0.00"), f"Equation difference expected 0.00, got {bs.difference}"
 

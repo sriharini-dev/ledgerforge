@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""
-Verification script for Profit and Loss (Income Statement).
-Verifies that totals match the official figures from verify_ledgerforge.py summary.
-"""
 import sys
 from pathlib import Path
 

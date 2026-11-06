@@ -31,10 +31,7 @@ class FinancialReportService:
         self.entries_df = pd.read_csv(entries_file)
         self.lines_df = pd.read_csv(lines_file)
 
-        # Ensure date columns are formatted as datetime
         self.entries_df["entry_date_dt"] = pd.to_datetime(self.entries_df["entry_date"]).dt.date
-
-        # Fast lookup mapping
         self.coa_lookup: Dict[int, Dict[str, Any]] = self.coa_df.set_index("account_code").to_dict(orient="index")
 
     @staticmethod
@@ -51,17 +48,12 @@ class FinancialReportService:
         end_date: Optional[date] = None,
         as_of_date: Optional[date] = None,
     ) -> pd.DataFrame:
-        """
-        Merge journal lines with journal entries to filter by date range and status.
-        Only posted entries are considered for financial statements.
-        """
         merged = self.lines_df.merge(
             self.entries_df[["entry_id", "entry_date_dt", "status"]],
             on="entry_id",
             how="inner",
         )
 
-        # Filter by status: posted entries only
         if "status" in merged.columns:
             merged = merged[merged["status"] == "POSTED"]
 
@@ -81,13 +73,8 @@ class FinancialReportService:
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
     ) -> TrialBalanceReportSchema:
-        """
-        Generates the Trial Balance for the requested date window.
-        Debits and credits are aggregated per posting account.
-        """
         filtered_lines = self._get_filtered_lines(start_date=start_date, end_date=end_date)
 
-        # Aggregate debit and credit by account_code
         grouped = filtered_lines.groupby("account_code")[["debit", "credit"]].sum().reset_index()
         account_map = grouped.set_index("account_code").to_dict(orient="index")
 
@@ -95,8 +82,6 @@ class FinancialReportService:
         total_debit = Decimal("0.00")
         total_credit = Decimal("0.00")
 
-        # Iterate over Chart of Accounts to include accounts with metadata
-        # We only aggregate leaf accounts (is_group != 'Y') to prevent double counting
         for _, account in self.coa_df.iterrows():
             ac_code = int(account["account_code"])
             ac_name = str(account["account_name"])
@@ -104,14 +89,12 @@ class FinancialReportService:
             is_group_flag = str(account.get("is_group", "N")).upper() == "Y"
 
             if is_group_flag:
-                # Group accounts are parent categories; skipping from line posting
                 continue
 
             act_data = account_map.get(ac_code, {"debit": 0.0, "credit": 0.0})
             debit_amt = self._to_decimal(act_data["debit"])
             credit_amt = self._to_decimal(act_data["credit"])
 
-            # Only append accounts that have activity or are active
             if debit_amt > Decimal("0.00") or credit_amt > Decimal("0.00"):
                 total_debit += debit_amt
                 total_credit += credit_amt
@@ -146,10 +129,6 @@ class FinancialReportService:
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
     ) -> Path:
-        """
-        Exports the trial balance to a CSV compliant with verify_ledgerforge.py
-        Expected columns: account_code, debit, credit
-        """
         tb_report = self.generate_trial_balance(start_date=start_date, end_date=end_date)
         records = [
             {
@@ -170,12 +149,6 @@ class FinancialReportService:
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
     ) -> ProfitAndLossReportSchema:
-        """
-        Builds the Profit and Loss statement (Income Statement).
-        Income: Credit - Debit (Normal credit balance)
-        Expense: Debit - Credit (Normal debit balance)
-        Net Profit: Total Income - Total Expenses
-        """
         filtered_lines = self._get_filtered_lines(start_date=start_date, end_date=end_date)
         merged = filtered_lines.merge(
             self.coa_df[["account_code", "account_name", "account_type", "is_group"]],
@@ -183,7 +156,6 @@ class FinancialReportService:
             how="inner",
         )
 
-        # Filter out group accounts to prevent double-counting
         leaf_lines = merged[merged["is_group"].fillna("N").str.upper() != "Y"]
 
         revenue_items: List[ProfitAndLossItemSchema] = []
@@ -192,7 +164,6 @@ class FinancialReportService:
         total_revenue = Decimal("0.00")
         total_expenses = Decimal("0.00")
 
-        # Group by account
         grouped = leaf_lines.groupby(["account_code", "account_name", "account_type"])[["debit", "credit"]].sum().reset_index()
 
         for _, row in grouped.iterrows():
@@ -203,7 +174,6 @@ class FinancialReportService:
             credit = float(row["credit"])
 
             if ac_type == "INCOME":
-                # Revenue normal balance is Credit
                 amount = self._to_decimal(credit - debit)
                 revenue_items.append(
                     ProfitAndLossItemSchema(
@@ -214,7 +184,6 @@ class FinancialReportService:
                 )
                 total_revenue += amount
             elif ac_type == "EXPENSE":
-                # Expense normal balance is Debit
                 amount = self._to_decimal(debit - credit)
                 expense_items.append(
                     ProfitAndLossItemSchema(
@@ -241,11 +210,6 @@ class FinancialReportService:
         self,
         as_of_date: Optional[date] = None,
     ) -> BalanceSheetReportSchema:
-        """
-        Builds the Balance Sheet as of a specific calendar date (or cumulative).
-        Accounting Equation:
-        Assets = Liabilities + Equity + Current Profit
-        """
         filtered_lines = self._get_filtered_lines(as_of_date=as_of_date)
         merged = filtered_lines.merge(
             self.coa_df[["account_code", "account_name", "account_type", "is_group"]],
@@ -255,7 +219,6 @@ class FinancialReportService:
 
         leaf_lines = merged[merged["is_group"].fillna("N").str.upper() != "Y"]
 
-        # Calculate P&L profit up to as_of_date
         pnl_report = self.generate_profit_and_loss(end_date=as_of_date)
         current_profit = pnl_report.net_profit
 
@@ -277,7 +240,6 @@ class FinancialReportService:
             credit = float(row["credit"])
 
             if ac_type == "ASSET":
-                # Assets normal balance: Debit - Credit
                 amt = self._to_decimal(debit - credit)
                 asset_items.append(
                     BalanceSheetItemSchema(
@@ -288,7 +250,6 @@ class FinancialReportService:
                 )
                 total_assets += amt
             elif ac_type == "LIABILITY":
-                # Liabilities normal balance: Credit - Debit
                 amt = self._to_decimal(credit - debit)
                 liability_items.append(
                     BalanceSheetItemSchema(
@@ -299,7 +260,6 @@ class FinancialReportService:
                 )
                 total_liabilities += amt
             elif ac_type == "EQUITY":
-                # Equity normal balance: Credit - Debit
                 amt = self._to_decimal(credit - debit)
                 equity_items.append(
                     BalanceSheetItemSchema(
