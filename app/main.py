@@ -8,6 +8,7 @@ from app.routers.payslips import router as payslips_router
 from app.routers.expenses import expenses_router
 from app.routers.payroll_runs import payroll_runs_router
 from app.routers.auth import auth_router
+from app.routers.tax import tax_router
 
 app = FastAPI(
     title="LedgerForge API",
@@ -23,6 +24,7 @@ app.include_router(payslips_router)
 app.include_router(expenses_router)
 app.include_router(payroll_runs_router)
 app.include_router(auth_router)
+app.include_router(tax_router)
 
 
 @app.get("/health", tags=["System"])
