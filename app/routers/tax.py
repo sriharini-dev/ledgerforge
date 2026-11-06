@@ -29,10 +29,6 @@ from app.services.payroll_engine import (
 tax_router = APIRouter(prefix="/tax", tags=["Tax Law & Statutory Configuration"])
 
 
-# ==============================================================================
-# Tax Slabs Endpoints
-# ==============================================================================
-
 @tax_router.get(
     "/slabs",
     response_model=List[TaxSlabResponseSchema],
@@ -133,10 +129,6 @@ def create_tax_slab(
     return slab
 
 
-# ==============================================================================
-# Tax Parameters Endpoints
-# ==============================================================================
-
 @tax_router.get(
     "/parameters",
     response_model=List[TaxParameterResponseSchema],
@@ -189,10 +181,6 @@ def update_tax_parameter(
     return param
 
 
-# ==============================================================================
-# Statutory Rates Endpoints
-# ==============================================================================
-
 @tax_router.get(
     "/statutory-rates",
     response_model=List[StatutoryRateResponseSchema],
@@ -237,10 +225,6 @@ def update_statutory_rate(
     session.refresh(rate)
     return rate
 
-
-# ==============================================================================
-# Payroll Rerun with Dynamic Tax Rules Endpoint
-# ==============================================================================
 
 @tax_router.post(
     "/recalculate-month/{payroll_month}",
