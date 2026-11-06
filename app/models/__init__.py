@@ -13,6 +13,9 @@ from .vendor import Vendor
 from .expense import Expense
 from .payroll_run import PayrollRun, PayrollItem
 from app.models.user import User
+from app.models.tax_parameters import TaxParameter
+from app.models.tax_slabs import TaxSlab
+from app.models.statutory_rates import StatutoryRate
 
 __all__ = [
     "Department",
@@ -36,4 +39,7 @@ __all__ = [
     "PayrollRun",
     "PayrollItem",
     "User",
+    "TaxParameter",
+    "TaxSlab",
+    "StatutoryRate",
 ]

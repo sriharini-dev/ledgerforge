@@ -164,18 +164,131 @@ def calculate_overtime(
 
 
 
-TAX_SLABS_NEW_REGIME = [
-    (Decimal("400000.00"), Decimal("800000.00"), Decimal("0.05")),
-    (Decimal("800000.00"), Decimal("1200000.00"), Decimal("0.10")),
-    (Decimal("1200000.00"), Decimal("1600000.00"), Decimal("0.15")),
-    (Decimal("1600000.00"), Decimal("2000000.00"), Decimal("0.20")),
-    (Decimal("2000000.00"), Decimal("2400000.00"), Decimal("0.25")),
-    (Decimal("2400000.00"), None, Decimal("0.30")),
-]
+@dataclass(frozen=True)
+class TaxConfiguration:
+    standard_deduction: Decimal = Decimal("75000.00")
+    rebate_threshold: Decimal = Decimal("1200000.00")
+    cess_rate: Decimal = Decimal("0.0400")  # 4% health & education cess
+    slabs: tuple[tuple[Decimal, Optional[Decimal], Decimal], ...] = (
+        (Decimal("400000.00"), Decimal("800000.00"), Decimal("0.05")),
+        (Decimal("800000.00"), Decimal("1200000.00"), Decimal("0.10")),
+        (Decimal("1200000.00"), Decimal("1600000.00"), Decimal("0.15")),
+        (Decimal("1600000.00"), Decimal("2000000.00"), Decimal("0.20")),
+        (Decimal("2000000.00"), Decimal("2400000.00"), Decimal("0.25")),
+        (Decimal("2400000.00"), None, Decimal("0.30")),
+    )
 
-STANDARD_DEDUCTION = Decimal("75000.00")
-REBATE_THRESHOLD_TAXABLE = Decimal("1200000.00")
-HEALTH_EDUCATION_CESS_RATE = Decimal("1.04")  # 4% cess
+
+DEFAULT_TAX_CONFIG = TaxConfiguration()
+
+TAX_SLABS_NEW_REGIME = list(DEFAULT_TAX_CONFIG.slabs)
+STANDARD_DEDUCTION = DEFAULT_TAX_CONFIG.standard_deduction
+REBATE_THRESHOLD_TAXABLE = DEFAULT_TAX_CONFIG.rebate_threshold
+HEALTH_EDUCATION_CESS_RATE = Decimal("1.04")  # 4% cess backwards compatibility
+
+
+def load_tax_configuration(
+    session: Optional[Any] = None,
+    financial_year: str = "2024-2025",
+    regime: str = "NEW"
+) -> TaxConfiguration:
+    """
+    Loads active tax parameters and progressive tax slabs from database.
+    Falls back to baseline defaults if session is None or empty.
+    """
+    if session is None:
+        return DEFAULT_TAX_CONFIG
+    
+    try:
+        from app.models.tax_parameters import TaxParameter
+        from app.models.tax_slabs import TaxSlab
+
+        param = (
+            session.query(TaxParameter)
+            .filter(
+                TaxParameter.financial_year == financial_year,
+                TaxParameter.regime == regime,
+                TaxParameter.is_active == True,
+            )
+            .first()
+        )
+        slabs_query = (
+            session.query(TaxSlab)
+            .filter(
+                TaxSlab.financial_year == financial_year,
+                TaxSlab.regime == regime,
+                TaxSlab.is_active == True,
+            )
+            .order_by(TaxSlab.slab_order)
+            .all()
+        )
+
+        std_ded = param.standard_deduction if param else DEFAULT_TAX_CONFIG.standard_deduction
+        rebate = param.rebate_threshold if param else DEFAULT_TAX_CONFIG.rebate_threshold
+        cess = param.cess_rate if param else DEFAULT_TAX_CONFIG.cess_rate
+
+        if slabs_query:
+            slab_tuples = []
+            for s in slabs_query:
+                if to_decimal(s.rate) > Decimal("0.00"):
+                    slab_tuples.append((
+                        to_decimal(s.from_amount),
+                        to_decimal(s.to_amount) if s.to_amount is not None else None,
+                        to_decimal(s.rate),
+                    ))
+            slabs = tuple(slab_tuples)
+        else:
+            slabs = DEFAULT_TAX_CONFIG.slabs
+
+        return TaxConfiguration(
+            standard_deduction=to_decimal(std_ded),
+            rebate_threshold=to_decimal(rebate),
+            cess_rate=to_decimal(cess),
+            slabs=slabs,
+        )
+    except Exception:
+        return DEFAULT_TAX_CONFIG
+
+
+def load_statutory_parameters(
+    session: Optional[Any] = None,
+    financial_year: str = "2024-2025"
+) -> StatutoryParameters:
+    """
+    Loads statutory PF, ESI, and PT rates from database.
+    Falls back to default StatutoryParameters if session is None or empty.
+    """
+    if session is None:
+        return StatutoryParameters()
+    try:
+        from app.models.statutory_rates import StatutoryRate
+
+        rate_rec = (
+            session.query(StatutoryRate)
+            .filter(
+                StatutoryRate.financial_year == financial_year,
+                StatutoryRate.is_active == True,
+            )
+            .first()
+        )
+        if not rate_rec:
+            return StatutoryParameters()
+
+        return StatutoryParameters(
+            pf_employee_rate=to_decimal(rate_rec.pf_employee_rate),
+            pf_employer_rate=to_decimal(rate_rec.pf_employer_rate),
+            pf_wage_ceiling=to_decimal(rate_rec.pf_wage_ceiling),
+            esi_employee_rate=to_decimal(rate_rec.esi_employee_rate),
+            esi_employer_rate=to_decimal(rate_rec.esi_employer_rate),
+            esi_wage_limit=to_decimal(rate_rec.esi_wage_limit),
+            pt_monthly=to_decimal(rate_rec.pt_monthly),
+            pt_gross_threshold=to_decimal(rate_rec.pt_gross_threshold),
+            ot_multiplier=to_decimal(rate_rec.ot_multiplier),
+            ot_monthly_cap_hours=to_decimal(rate_rec.ot_monthly_cap_hours),
+            working_hours_per_month=to_decimal(rate_rec.working_hours_per_month),
+        )
+    except Exception:
+        return StatutoryParameters()
 
 
 def calculate_pf(
@@ -220,32 +333,38 @@ def calculate_pt(
     return Decimal("0.00")
 
 
-def compute_annual_tax(gross_income: Decimal) -> Decimal:
-    taxable_income = max(Decimal("0.00"), gross_income - STANDARD_DEDUCTION)
+def compute_annual_tax(
+    gross_income: Decimal,
+    tax_config: Optional[TaxConfiguration] = None
+) -> Decimal:
+    cfg = tax_config or DEFAULT_TAX_CONFIG
+    taxable_income = max(Decimal("0.00"), gross_income - cfg.standard_deduction)
     
-    if taxable_income <= REBATE_THRESHOLD_TAXABLE:
+    if taxable_income <= cfg.rebate_threshold:
         return Decimal("0.00")
     
     slab_tax = Decimal("0.00")
-    for lower, upper, rate in TAX_SLABS_NEW_REGIME:
+    for lower, upper, rate in cfg.slabs:
         if taxable_income > lower:
             taxable_in_bracket = (min(taxable_income, upper) if upper else taxable_income) - lower
             slab_tax += taxable_in_bracket * rate
     
-    excess_income = taxable_income - REBATE_THRESHOLD_TAXABLE
+    excess_income = taxable_income - cfg.rebate_threshold
     if slab_tax > excess_income:
         slab_tax = excess_income
         
-    return slab_tax * HEALTH_EDUCATION_CESS_RATE
+    cess_factor = Decimal("1.00") + cfg.cess_rate
+    return slab_tax * cess_factor
 
 
 def calculate_tds(
     monthly_fixed_gross: Decimal,
     earned_fixed_pay: Decimal,
-    variable_pay: Decimal = Decimal("0.00")
+    variable_pay: Decimal = Decimal("0.00"),
+    tax_config: Optional[TaxConfiguration] = None
 ) -> Decimal:
     annual_gross = monthly_fixed_gross * Decimal("12")
-    base_annual_tax = compute_annual_tax(annual_gross)
+    base_annual_tax = compute_annual_tax(annual_gross, tax_config=tax_config)
     
     if annual_gross > Decimal("0.00"):
         effective_rate = base_annual_tax / annual_gross
@@ -256,7 +375,7 @@ def calculate_tds(
     
     bonus_tax = Decimal("0.00")
     if variable_pay > Decimal("0.00"):
-        tax_with_bonus = compute_annual_tax(annual_gross + variable_pay)
+        tax_with_bonus = compute_annual_tax(annual_gross + variable_pay, tax_config=tax_config)
         bonus_tax = tax_with_bonus - base_annual_tax
         
     return round_money(monthly_base_tds) + round_money(bonus_tax)
@@ -274,6 +393,7 @@ def calculate_employee_month(
     variable_pay: VariablePayInput = VariablePayInput(amount=Decimal("0.00")),
     other_deductions: Decimal = Decimal("0.00"),
     params: StatutoryParameters = StatutoryParameters(),
+    tax_config: Optional[TaxConfiguration] = None,
 ) -> PayrollResult:
     earned_structure, earned_fixed_pay = calculate_earned_fixed_pay(
         structure=structure,
@@ -311,7 +431,8 @@ def calculate_employee_month(
     tds = calculate_tds(
         monthly_fixed_gross=structure.monthly_fixed_gross,
         earned_fixed_pay=earned_fixed_pay,
-        variable_pay=var_pay_amount
+        variable_pay=var_pay_amount,
+        tax_config=tax_config
     )
     
     other_ded = round_money(other_deductions)
