@@ -1,9 +1,3 @@
-"""
-Duplicate Bill Detector Service (Task 11 Challenge).
-Implements fraud and error detection heuristics to spot:
-1. Exact duplicates: Same vendor and identical bill reference number.
-2. Likely duplicates: Same vendor, identical monetary amount, within a configurable time window (e.g. 30 days).
-"""
 
 from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, timedelta
@@ -14,9 +8,7 @@ from app.models.expense import Expense
 
 TWO_DECIMAL_PLACES = Decimal("0.01")
 
-
 class DuplicateCheckResult:
-    """Represents the structured findings of a duplicate bill inspection."""
 
     def __init__(
         self,
@@ -44,11 +36,7 @@ class DuplicateCheckResult:
     def __repr__(self) -> str:
         return f"<DuplicateCheckResult(is_duplicate={self.is_duplicate}, type='{self.match_type}', id='{self.matching_expense_id}')>"
 
-
 class DuplicateBillDetectorService:
-    """
-    Scans incoming bills and existing records for potential double billing or fraudulent duplicate submissions.
-    """
 
     def __init__(self, database_session: Session):
         self.database_session = database_session
@@ -70,12 +58,8 @@ class DuplicateBillDetectorService:
         days_window: int = 30,
         exclude_expense_id: Optional[str] = None,
     ) -> DuplicateCheckResult:
-        """
-        Check if a candidate bill is an exact or likely duplicate of any existing bill in the database.
-        """
         quantized_target_amount = self._quantize(total_amount)
 
-        # Rule 1: Exact Reference Match on same vendor
         exact_query = (
             self.database_session.query(Expense)
             .filter(
@@ -99,7 +83,6 @@ class DuplicateBillDetectorService:
                 )
             )
 
-        # Rule 2: Likely Amount & Proximity Date Match on same vendor
         start_date_boundary = expense_date - timedelta(days=days_window)
         end_date_boundary = expense_date + timedelta(days=days_window)
 
@@ -142,9 +125,6 @@ class DuplicateBillDetectorService:
         self,
         days_window: int = 30
     ) -> List[Dict[str, Any]]:
-        """
-        Audits all expenses in the database to identify pairs of suspicious duplicates.
-        """
         all_expenses = self.database_session.query(Expense).order_by(Expense.expense_date).all()
         suspect_duplicate_pairs = []
         inspected_ids = set()

@@ -4,10 +4,7 @@ from typing import Optional, Dict, Any
 from dataclasses import dataclass
 from datetime import date
 
-
-
 TWO_PLACES = Decimal("0.01")
-
 
 def to_decimal(value: Any) -> Decimal:
     if value is None:
@@ -16,11 +13,8 @@ def to_decimal(value: Any) -> Decimal:
         return value
     return Decimal(str(value))
 
-
 def round_money(amount: Decimal) -> Decimal:
     return amount.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
-
-
 
 @dataclass(frozen=True)
 class MonthlyAttendanceInput:
@@ -31,7 +25,6 @@ class MonthlyAttendanceInput:
     overtime_hours: Decimal
     is_overtime_eligible: bool
 
-
 @dataclass(frozen=True)
 class FixedSalaryStructure:
     monthly_fixed_gross: Decimal
@@ -41,12 +34,10 @@ class FixedSalaryStructure:
     medical: Decimal
     special_allowance: Decimal
 
-
 @dataclass(frozen=True)
 class VariablePayInput:
     amount: Decimal
     pay_type: Optional[str] = None
-
 
 @dataclass(frozen=True)
 class StatutoryParameters:
@@ -64,7 +55,6 @@ class StatutoryParameters:
     ot_multiplier: Decimal = Decimal("2.00")
     ot_monthly_cap_hours: Decimal = Decimal("50.00")
     working_hours_per_month: Decimal = Decimal("208.00")
-
 
 @dataclass
 class PayrollResult:
@@ -102,15 +92,11 @@ class PayrollResult:
     
     calculation_note: str
 
-
-
 OVERTIME_ELIGIBLE_DEPARTMENTS = {"D06", "D07", "D08", "D09"}
 OVERTIME_ELIGIBLE_LEVELS = {1, 2}
 
-
 def is_role_overtime_eligible(department_id: str, level: int) -> bool:
     return (department_id in OVERTIME_ELIGIBLE_DEPARTMENTS) and (level in OVERTIME_ELIGIBLE_LEVELS)
-
 
 def calculate_component_earned(
     monthly_amount: Decimal,
@@ -122,7 +108,6 @@ def calculate_component_earned(
     
     earned = (monthly_amount * payable_days) / Decimal(str(calendar_days))
     return round_money(earned)
-
 
 def calculate_earned_fixed_pay(
     structure: FixedSalaryStructure,
@@ -147,7 +132,6 @@ def calculate_earned_fixed_pay(
     )
     return earned_structure, total_earned
 
-
 def calculate_overtime(
     monthly_fixed_gross: Decimal,
     overtime_hours: Decimal,
@@ -161,8 +145,6 @@ def calculate_overtime(
     
     ot_pay = (capped_hours * monthly_fixed_gross * params.ot_multiplier) / params.working_hours_per_month
     return round_money(capped_hours), round_money(ot_pay)
-
-
 
 @dataclass(frozen=True)
 class TaxConfiguration:
@@ -178,7 +160,6 @@ class TaxConfiguration:
         (Decimal("2400000.00"), None, Decimal("0.30")),
     )
 
-
 DEFAULT_TAX_CONFIG = TaxConfiguration()
 
 TAX_SLABS_NEW_REGIME = list(DEFAULT_TAX_CONFIG.slabs)
@@ -186,16 +167,11 @@ STANDARD_DEDUCTION = DEFAULT_TAX_CONFIG.standard_deduction
 REBATE_THRESHOLD_TAXABLE = DEFAULT_TAX_CONFIG.rebate_threshold
 HEALTH_EDUCATION_CESS_RATE = Decimal("1.04")  # 4% cess backwards compatibility
 
-
 def load_tax_configuration(
     session: Optional[Any] = None,
     financial_year: str = "2024-2025",
     regime: str = "NEW"
 ) -> TaxConfiguration:
-    """
-    Loads active tax parameters and progressive tax slabs from database.
-    Falls back to baseline defaults if session is None or empty.
-    """
     if session is None:
         return DEFAULT_TAX_CONFIG
     
@@ -249,15 +225,10 @@ def load_tax_configuration(
     except Exception:
         return DEFAULT_TAX_CONFIG
 
-
 def load_statutory_parameters(
     session: Optional[Any] = None,
     financial_year: str = "2024-2025"
 ) -> StatutoryParameters:
-    """
-    Loads statutory PF, ESI, and PT rates from database.
-    Falls back to default StatutoryParameters if session is None or empty.
-    """
     if session is None:
         return StatutoryParameters()
     try:
@@ -290,7 +261,6 @@ def load_statutory_parameters(
     except Exception:
         return StatutoryParameters()
 
-
 def calculate_pf(
     earned_basic: Decimal,
     is_permanent: bool = True,
@@ -305,7 +275,6 @@ def calculate_pf(
     pf_employee = round_money(capped_basic * rate)
     pf_employer = round_money(capped_basic * rate)
     return pf_employee, pf_employer
-
 
 def calculate_esi(
     monthly_fixed_gross: Decimal,
@@ -323,7 +292,6 @@ def calculate_esi(
     esi_employer = round_money(gross_pay * er_rate)
     return esi_employee, esi_employer
 
-
 def calculate_pt(
     gross_pay: Decimal,
     params: StatutoryParameters = StatutoryParameters()
@@ -331,7 +299,6 @@ def calculate_pt(
     if gross_pay >= params.pt_gross_threshold:
         return params.pt_monthly
     return Decimal("0.00")
-
 
 def compute_annual_tax(
     gross_income: Decimal,
@@ -356,7 +323,6 @@ def compute_annual_tax(
     cess_factor = Decimal("1.00") + cfg.cess_rate
     return slab_tax * cess_factor
 
-
 def calculate_tds(
     monthly_fixed_gross: Decimal,
     earned_fixed_pay: Decimal,
@@ -379,8 +345,6 @@ def calculate_tds(
         bonus_tax = tax_with_bonus - base_annual_tax
         
     return round_money(monthly_base_tds) + round_money(bonus_tax)
-
-
 
 def calculate_employee_month(
     employee_id: str,
@@ -470,6 +434,4 @@ def calculate_employee_month(
         employer_cost=employer_cost,
         calculation_note="LOP on calendar-day basis; OT 2x hourly (cap 50h)"
     )
-
-
 

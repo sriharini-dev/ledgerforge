@@ -8,12 +8,10 @@ from app.core.security import create_access_token
 
 client = TestClient(app)
 
-
 def get_token_for(email: str, password: str) -> str:
     res = client.post("/auth/login", json={"email": email, "password": password})
     assert res.status_code == 200, f"Login failed for {email}: {res.text}"
     return res.json()["access_token"]
-
 
 def test_no_token_returns_401_across_multiple_routes():
     routes_to_test = [
@@ -45,7 +43,6 @@ def test_no_token_returns_401_across_multiple_routes():
         assert response.status_code == 401, f"Expected 401 for {method} {path}, got {response.status_code}"
         assert "Authentication token required" in response.json()["detail"] or "detail" in response.json()
 
-
 def test_invalid_or_expired_token_returns_401():
     fake_token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.invalidpayload.signature"
     res = client.post(
@@ -65,7 +62,6 @@ def test_invalid_or_expired_token_returns_401():
     )
     assert res_exp.status_code == 401
     assert "Invalid or expired token" in res_exp.json()["detail"]
-
 
 def test_wrong_role_returns_403_for_at_least_5_routes():
     employee_token = get_token_for("employee1@ledgerforge.io", "EmployeePassword@123")
@@ -89,7 +85,6 @@ def test_wrong_role_returns_403_for_at_least_5_routes():
         assert response.status_code == 403, f"Expected 403 for {method} {path}, got {response.status_code}: {response.text}"
         assert "Access forbidden" in response.json()["detail"]
 
-
 def test_hr_cannot_reverse_payroll_run_admin_only():
     hr_token = get_token_for("hr@ledgerforge.io", "HrPassword@123")
     headers = {"Authorization": f"Bearer {hr_token}"}
@@ -102,7 +97,6 @@ def test_hr_cannot_reverse_payroll_run_admin_only():
     assert res.status_code == 403
     assert "Access forbidden" in res.json()["detail"]
 
-
 def test_employee_cannot_read_another_employee_payslip():
     emp1_token = get_token_for("employee1@ledgerforge.io", "EmployeePassword@123")
     headers = {"Authorization": f"Bearer {emp1_token}"}
@@ -112,7 +106,6 @@ def test_employee_cannot_read_another_employee_payslip():
     assert "Access forbidden" in res.json()["detail"]
     assert "cannot view payslip" in res.json()["detail"]
 
-
 def test_employee_can_read_their_own_payslip():
     emp1_token = get_token_for("employee1@ledgerforge.io", "EmployeePassword@123")
     headers = {"Authorization": f"Bearer {emp1_token}"}
@@ -120,7 +113,6 @@ def test_employee_can_read_their_own_payslip():
     res = client.get("/payslips/EMP-0011/PR-2025-04?format=json", headers=headers)
     assert res.status_code == 200
     assert res.json()["employee"]["employee_id"] == "EMP-0011"
-
 
 def test_deactivated_user_holding_valid_token_is_rejected_with_401():
     with DatabaseSessionFactory() as session:

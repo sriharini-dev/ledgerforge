@@ -1,7 +1,3 @@
-"""
-CLI Verification Tool: Reconcile Expenses Dataset with Database (Task 11).
-Generates the Evidence Monthly Comparison Table and checks for exact 0.00 difference.
-"""
 
 from pathlib import Path
 import sys
@@ -12,7 +8,6 @@ if str(PROJECT_ROOT_DIRECTORY) not in sys.path:
 
 from app.database import DatabaseSessionFactory
 from app.services.spend_report_service import SpendReportService
-
 
 def run_expense_reconciliation():
     with DatabaseSessionFactory() as session:
@@ -41,7 +36,6 @@ def run_expense_reconciliation():
             print(f"[SUCCESS] All {result['months_analyzed']} months match the canonical expenses.csv with 0.00 difference!\n")
         else:
             print("[FAILURE] Detected monthly discrepancy between database and CSV source!\n")
-
 
 if __name__ == "__main__":
     run_expense_reconciliation()

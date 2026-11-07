@@ -28,7 +28,6 @@ from app.services.payroll_engine import (
 
 tax_router = APIRouter(prefix="/tax", tags=["Tax Law & Statutory Configuration"])
 
-
 @tax_router.get(
     "/slabs",
     response_model=List[TaxSlabResponseSchema],
@@ -48,7 +47,6 @@ def list_tax_slabs(
     )
     return slabs
 
-
 @tax_router.get(
     "/slabs/{slab_id}",
     response_model=TaxSlabResponseSchema,
@@ -66,7 +64,6 @@ def get_tax_slab(
             detail=f"Tax slab with ID {slab_id} not found."
         )
     return slab
-
 
 @tax_router.put(
     "/slabs/{slab_id}",
@@ -102,7 +99,6 @@ def update_tax_slab(
     session.refresh(slab)
     return slab
 
-
 @tax_router.post(
     "/slabs",
     response_model=TaxSlabResponseSchema,
@@ -128,7 +124,6 @@ def create_tax_slab(
     session.refresh(slab)
     return slab
 
-
 @tax_router.get(
     "/parameters",
     response_model=List[TaxParameterResponseSchema],
@@ -146,7 +141,6 @@ def list_tax_parameters(
         .all()
     )
     return params
-
 
 @tax_router.put(
     "/parameters/{param_id}",
@@ -180,7 +174,6 @@ def update_tax_parameter(
     session.refresh(param)
     return param
 
-
 @tax_router.get(
     "/statutory-rates",
     response_model=List[StatutoryRateResponseSchema],
@@ -197,7 +190,6 @@ def list_statutory_rates(
         .all()
     )
     return rates
-
 
 @tax_router.put(
     "/statutory-rates/{rate_id}",
@@ -225,7 +217,6 @@ def update_statutory_rate(
     session.refresh(rate)
     return rate
 
-
 @tax_router.post(
     "/recalculate-month/{payroll_month}",
     summary="Rerun Tax & Deductions for an Open Payroll Month (Admin/HR Only)",
@@ -235,11 +226,6 @@ def recalculate_payroll_month(
     session: Session = Depends(get_database_session),
     current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
-    """
-    Reruns tax calculations for an open/draft payroll run using current active
-    tax parameters and slabs from the database.
-    Past closed/finalized months (APPROVED or PAID) are strictly protected.
-    """
     run_id = f"PR-{payroll_month}"
     run = session.query(PayrollRun).filter(PayrollRun.run_id == run_id).first()
     if not run:
@@ -248,14 +234,12 @@ def recalculate_payroll_month(
             detail=f"Payroll run '{run_id}' not found."
         )
 
-    # Immutability check: Past finalized runs cannot be altered
     if run.status in ["APPROVED", "PAID"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Cannot recalculate finalized run '{run_id}'. Status is '{run.status}'. Past months are immutable."
         )
 
-    # Load active database tax configuration
     tax_config = load_tax_configuration(session)
 
     items = session.query(PayrollItem).filter(PayrollItem.run_id == run_id).all()

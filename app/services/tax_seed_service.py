@@ -4,13 +4,7 @@ from app.models.tax_parameters import TaxParameter
 from app.models.tax_slabs import TaxSlab
 from app.models.statutory_rates import StatutoryRate
 
-
 def seed_tax_and_statutory_defaults(session: Session) -> None:
-    """
-    Seeds the baseline configurable rules for FY 2024-2025 New Tax Regime and Statutory Rates.
-    Idempotent: Only seeds if tables are empty.
-    """
-    # 1. Tax Parameters
     if session.query(TaxParameter).count() == 0:
         param = TaxParameter(
             financial_year="2024-2025",
@@ -22,7 +16,6 @@ def seed_tax_and_statutory_defaults(session: Session) -> None:
         )
         session.add(param)
 
-    # 2. Tax Slabs
     if session.query(TaxSlab).count() == 0:
         slabs = [
             TaxSlab(financial_year="2024-2025", regime="NEW", slab_order=1, from_amount=Decimal("0.00"), to_amount=Decimal("400000.00"), rate=Decimal("0.0000")),
@@ -35,7 +28,6 @@ def seed_tax_and_statutory_defaults(session: Session) -> None:
         ]
         session.add_all(slabs)
 
-    # 3. Statutory Rates
     if session.query(StatutoryRate).count() == 0:
         rates = StatutoryRate(
             financial_year="2024-2025",

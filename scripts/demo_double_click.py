@@ -9,7 +9,6 @@ from app.database import DatabaseSessionFactory
 from app.models.payroll_run import PayrollRun, PayrollItem
 from app.services.payroll_run_service import PayrollRunService, DuplicatePayrollPostingException
 
-
 def run_manual_double_click_demo():
     print("\n" + "=" * 75)
     print("TASK 12: MANUAL DOUBLE-CLICK IDEMPOTENCY DEMO")
@@ -49,7 +48,6 @@ def run_manual_double_click_demo():
         print("\n" + "=" * 75)
         print("IDEMPOTENCY VERIFICATION COMPLETE: DOUBLE-CLICK SAFELY REJECTED!")
         print("=" * 75 + "\n")
-
 
 if __name__ == "__main__":
     run_manual_double_click_demo()

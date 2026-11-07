@@ -7,10 +7,8 @@ from sqlalchemy import func
 from app.models.payroll_run import PayrollRun, PayrollItem
 from app.models.employee import Employee
 
-
 class StatutoryReportNotFoundError(Exception):
     pass
-
 
 class StatutoryReportService:
     def __init__(self, session: Session):
@@ -26,14 +24,9 @@ class StatutoryReportService:
         return run
 
     def generate_pf_report(self, payroll_month: str) -> Dict[str, Any]:
-        """
-        Generates Monthly Provident Fund (PF) statutory compliance return.
-        Reconciles total employee and employer PF contributions against payroll run.
-        """
         run = self._get_payroll_run(payroll_month)
         run_id = run.run_id
 
-        # Query payroll items joined with employee master
         results = (
             self.session.query(PayrollItem, Employee)
             .outerjoin(Employee, PayrollItem.employee_id == Employee.employee_id)
@@ -63,7 +56,6 @@ class StatutoryReportService:
                 "total_pf": str(item.pf_employee + item.pf_employer),
             })
 
-        # Payroll run sum check
         run_items_ee_sum = (
             self.session.query(func.coalesce(func.sum(PayrollItem.pf_employee), 0))
             .filter(PayrollItem.run_id == run_id)
@@ -101,10 +93,6 @@ class StatutoryReportService:
         }
 
     def generate_esi_report(self, payroll_month: str) -> Dict[str, Any]:
-        """
-        Generates Monthly Employee State Insurance (ESI) statutory compliance return.
-        Only employees with gross wage <= wage ceiling (21,000) or active ESI deductions are included.
-        """
         run = self._get_payroll_run(payroll_month)
         run_id = run.run_id
 
@@ -138,7 +126,6 @@ class StatutoryReportService:
                     "total_esi": str(item.esi_employee + item.esi_employer),
                 })
 
-        # Sum check across entire payroll run
         run_esi_ee = (
             self.session.query(func.coalesce(func.sum(PayrollItem.esi_employee), 0))
             .filter(PayrollItem.run_id == run_id)
@@ -176,10 +163,6 @@ class StatutoryReportService:
         }
 
     def generate_tds_report(self, payroll_month: str) -> Dict[str, Any]:
-        """
-        Generates Monthly Tax Deducted at Source (TDS) compliance return (Form 24Q).
-        Reconciles total tax withheld against payroll run.
-        """
         run = self._get_payroll_run(payroll_month)
         run_id = run.run_id
 
@@ -210,7 +193,6 @@ class StatutoryReportService:
                 "tds_deducted": str(item.tds),
             })
 
-        # Sum check across entire payroll run
         run_tds = (
             self.session.query(func.coalesce(func.sum(PayrollItem.tds), 0))
             .filter(PayrollItem.run_id == run_id)
@@ -239,9 +221,6 @@ class StatutoryReportService:
         }
 
     def generate_statutory_summary_report(self, payroll_month: str) -> Dict[str, Any]:
-        """
-        Master Statutory Liability Summary reconciling all government remit totals.
-        """
         pf_rep = self.generate_pf_report(payroll_month)
         esi_rep = self.generate_esi_report(payroll_month)
         tds_rep = self.generate_tds_report(payroll_month)
