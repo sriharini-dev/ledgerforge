@@ -4,18 +4,27 @@ A consolidated repository for the **LedgerForge Enterprise Accounting, Workforce
 
 ---
 
-## Repository Structure
+## Repository Structure & Version Matrix
 
 As required by the Aura Workforce Technical Review specifications, all project phases are consolidated within this single verified repository:
 
 ```text
 ledgerforge/
 ├── README.md               # Main repository documentation & phase architecture
-├── phase-1/                # Phase 1: Core Database Schema, Models & Seed Pipeline (Tasks 1–5)
-├── phase-2/                # Phase 2: Attendance, Leave Engine, Payroll & Invoicing (Tasks 6–10)
-├── phase-3/                # Phase 3: Double-Entry Ledger, Taxes, RBAC & Financial Reports (Tasks 11–15)
-└── phase-4/                # Phase 4: Reserved for release (November 11/12)
+├── phase-1/                # Phase 1: Core Database Schema, Models & Seed Pipeline (v0.1.0)
+├── phase-2/                # Phase 2: Attendance, Leave Engine, Payroll & Invoicing (v0.2.6)
+├── phase-3/                # Phase 3: Double-Entry Ledger, Taxes, RBAC & Financial Reports (v0.3.5)
+└── phase-4/                # Phase 4: Reserved for release (v0.4.0)
 ```
+
+### Version Mapping Matrix
+
+| Phase | Directory | Semantic Version | Git Tag | Scope & Milestones |
+| :--- | :--- | :--- | :--- | :--- |
+| **Phase 1** | `phase-1/` | `v0.1.0` | `phase-1` | Core Database Schema, Models & Seed Pipeline (Tasks 1–5) |
+| **Phase 2** | `phase-2/` | `v0.2.6` | `phase-2` | Attendance, Leave Engine, Payroll Engine & Invoicing (Tasks 6–10) |
+| **Phase 3** | `phase-3/` | `v0.3.5` | `phase-3` | Double-Entry Ledger, Taxes, RBAC & Financial Statements (Tasks 11–15) |
+| **Phase 4** | `phase-4/` | `v0.4.0` | `phase-4` | Reserved for upcoming final release (November 11/12) |
 
 ---
 
@@ -23,7 +32,7 @@ ledgerforge/
 
 While each `phase-X/` directory is structured as a self-contained, independently runnable and testable milestone snapshot, they collectively form one unified end-to-end enterprise platform:
 
-### 1. Phase 1 (`phase-1/`) — Core Data Foundation & Seeding (Tasks 1–5)
+### 1. Phase 1 (`phase-1/`) — Version `v0.1.0` (Tasks 1–5)
 * **Objective:** Establish the foundational PostgreSQL relational schema and data ingestion pipelines.
 * **Core Components:**
   * Master tables: `organizations`, `departments`, `roles`, `employees`, `employee_assignments`.
@@ -31,7 +40,7 @@ While each `phase-X/` directory is structured as a self-contained, independently
   * Robust, idempotent CSV data cleaning and chunked seeding pipelines.
   * Basic REST endpoints for departments and employees with automated test suites.
 
-### 2. Phase 2 (`phase-2/`) — Workforce Dynamics & Payroll Engine (Tasks 6–10)
+### 2. Phase 2 (`phase-2/`) — Version `v0.2.6` (Tasks 6–10)
 * **Objective:** Build real-world operational workforce logic on top of Phase 1 foundation.
 * **Core Components:**
   * **Time & Attendance Tracking:** Daily biometric punch processing, holiday calendar integration, and leave application/approval workflows.
@@ -40,7 +49,7 @@ While each `phase-X/` directory is structured as a self-contained, independently
   * **Payslip Generation:** Automated PDF generation with Indian currency formatting (`₹`) and ownership security guards.
   * **Invoicing & Receivables:** Client billing, invoice generation, payment capture, and accounts receivable reporting.
 
-### 3. Phase 3 (`phase-3/`) — Enterprise Ledger, Compliance & Financial Statements (Tasks 11–15)
+### 3. Phase 3 (`phase-3/`) — Version `v0.3.5` (Tasks 11–15)
 * **Objective:** Expand the operational platform into a complete, compliant double-entry accounting engine.
 * **Core Components:**
   * **Spend & Vendor Expenses:** 3-stage bill lifecycle (Draft → Approved → Paid), duplicate bill detection, and separation-of-duty controls.
@@ -50,7 +59,7 @@ While each `phase-X/` directory is structured as a self-contained, independently
   * **Statutory Compliance & Reporting:** Configurable tax parameters, tax slabs, monthly PF ECR, ESI return, and TDS Form 24Q reporting.
   * **Core Financial Statements:** Automated generation of **Trial Balance**, **Profit & Loss Statement (P&L)**, and **Balance Sheet** with zero-difference accounting equation validation (`Assets = Liabilities + Equity`).
 
-### 4. Phase 4 (`phase-4/`) — Upcoming Final Phase
+### 4. Phase 4 (`phase-4/`) — Version `v0.4.0` (Upcoming Final Phase)
 * Reserved for Phase 4 deliverables upon release.
 
 ---
