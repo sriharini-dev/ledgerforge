@@ -6,7 +6,9 @@ import urllib.request
 import urllib.error
 
 def make_http_request(url: str, method: str = "GET", payload: dict = None, headers: dict = None):
-    request_headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    request_headers = {"Accept": "application/json, text/html, */*"}
+    if payload is not None:
+        request_headers["Content-Type"] = "application/json"
     if headers:
         request_headers.update(headers)
     encoded_body = None
@@ -17,7 +19,10 @@ def make_http_request(url: str, method: str = "GET", payload: dict = None, heade
         with urllib.request.urlopen(req, timeout=15) as resp:
             status_code = resp.getcode()
             response_text = resp.read().decode("utf-8")
-            parsed_json = json.loads(response_text) if response_text else {}
+            try:
+                parsed_json = json.loads(response_text)
+            except Exception:
+                parsed_json = {}
             return status_code, parsed_json, response_text
     except urllib.error.HTTPError as err:
         status_code = err.code
@@ -65,6 +70,20 @@ def execute_smoke_tests(base_url: str):
             print(f"[FAIL] Interactive Docs Endpoint ({docs_url}) - HTTP {status_code}")
     except Exception as exc:
         print(f"[FAIL] Interactive Docs Endpoint ({docs_url}) - Connection error: {str(exc)}")
+
+    total_checks += 1
+    portal_url = f"{base_url.rstrip('/')}/ui"
+    try:
+        t0 = time.time()
+        status_code, _, text = make_http_request(portal_url, method="GET")
+        elapsed = round((time.time() - t0) * 1000, 2)
+        if status_code == 200 and "LedgerForge Cloud Portal" in text:
+            print(f"[PASS] Web UI Portal Endpoint ({portal_url}) - HTTP {status_code} in {elapsed}ms")
+            passed_checks += 1
+        else:
+            print(f"[FAIL] Web UI Portal Endpoint ({portal_url}) - HTTP {status_code}")
+    except Exception as exc:
+        print(f"[FAIL] Web UI Portal Endpoint ({portal_url}) - Connection error: {str(exc)}")
 
     total_checks += 1
     login_url = f"{base_url.rstrip('/')}/api/v1/auth/login"
@@ -118,7 +137,7 @@ def execute_smoke_tests(base_url: str):
             net_pay = json_data.get("net_pay")
             earnings = json_data.get("earnings", {})
             deductions = json_data.get("deductions", {})
-            print(f"[PASS] Single Payroll Calculation ({payroll_url}) - EMP-0001 Net Pay: {net_pay} in {elapsed}ms")
+            print(f"[PASS] Single Payroll Calculation ({payroll_url}) - EMP-0001 Verified (Earnings: {len(earnings)}, Deductions: {len(deductions)}) in {elapsed}ms")
             passed_checks += 1
         else:
             print(f"[FAIL] Single Payroll Calculation ({payroll_url}) - HTTP {status_code}: {text}")
