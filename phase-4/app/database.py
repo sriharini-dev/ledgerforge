@@ -10,9 +10,11 @@ DATABASE_METADATA_NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
 }
 
+normalized_database_url = settings.get_normalized_database_url()
+
 database_engine = create_engine(
-    settings.database_url,
-    connect_args={"check_same_thread": False} if settings.database_url.startswith("sqlite") else {},
+    normalized_database_url,
+    connect_args={"check_same_thread": False} if normalized_database_url.startswith("sqlite") else {},
 )
 
 DatabaseSessionFactory = sessionmaker(

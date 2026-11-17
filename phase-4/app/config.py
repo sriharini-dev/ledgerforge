@@ -16,5 +16,11 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    def get_normalized_database_url(self) -> str:
+        raw_url = self.database_url
+        if raw_url.startswith("postgres://"):
+            return raw_url.replace("postgres://", "postgresql://", 1)
+        return raw_url
+
 
 settings = Settings()
