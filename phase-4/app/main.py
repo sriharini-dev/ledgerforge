@@ -11,6 +11,7 @@ from app.routers.auth import auth_router
 from app.routers.tax import tax_router
 from app.routers.statutory_reports import statutory_reports_router
 from app.routers.reports import reports_router
+from app.routers.ui import ui_router
 
 app = FastAPI(
     title="LedgerForge API",
@@ -33,6 +34,7 @@ api_v1_router.include_router(statutory_reports_router)
 api_v1_router.include_router(reports_router)
 
 app.include_router(api_v1_router)
+app.include_router(ui_router)
 
 
 @app.get("/health", tags=["System"])
