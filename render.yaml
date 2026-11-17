@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ledgerforge-api
+    runtime: python
+    buildCommand: "pip install -r phase-4/requirements.txt"
+    startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT --app-dir phase-4"
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ledgerforge-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+
+databases:
+  - name: ledgerforge-db
+    databaseName: ledgerforge
+    user: ledgerforge_admin
+    plan: free
