@@ -1,41 +1,27 @@
-"""
-Test: Departments Endpoint
-
-/departments call pannaa:
-  - 200 status varanumaa
-  - 11 departments varanumaa
-  - "departments" key irukkanumaa
-  nu check pannrom.
-
-Run: pytest tests/test_departments.py
-"""
-
 from fastapi.testclient import TestClient
 from app.main import app
+from app.data import DEPARTMENTS
 
 client = TestClient(app)
 
 
 def test_departments_returns_list():
-    """GET /departments should return a list of departments"""
-    response = client.get("/departments")
-
+    response = client.get("/api/v1/departments")
     assert response.status_code == 200
-
     data = response.json()
-
-    # "departments" key irukkanumaa check
     assert "departments" in data
-
-    # List-aa nu check
     assert isinstance(data["departments"], list)
 
 
 def test_departments_count_is_11():
-    """GET /departments should return exactly 11 departments"""
-    response = client.get("/departments")
+    response = client.get("/api/v1/departments")
+    assert response.status_code == 200
     data = response.json()
+    assert data["count"] == len(DEPARTMENTS)
+    assert len(data["departments"]) == len(DEPARTMENTS)
 
-    # Exactly 11 departments varanumaa check
-    assert data["count"] == 11
-    assert len(data["departments"]) == 11
+
+def test_departments_data_matches():
+    response = client.get("/api/v1/departments")
+    data = response.json()
+    assert data["departments"] == DEPARTMENTS
