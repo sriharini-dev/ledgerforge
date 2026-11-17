@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Optional, Any
 
 from app.database import get_database_session
 from app.models.payroll_run import PayrollRun
@@ -18,9 +18,8 @@ from app.schemas.payroll_run_schema import (
     PayrollRunReverseRequestSchema,
     PayrollRunResponseSchema,
 )
-
 from app.core.auth_guard import require_role
-from typing import Any
+from app.services.job_service import BackgroundJobService
 
 payroll_runs_router = APIRouter(prefix="/payroll-runs", tags=["Payroll Runs & Ledger Automation"])
 
@@ -142,3 +141,38 @@ def get_run(
             detail=f"Payroll run '{run_id}' not found."
         )
     return run
+
+
+@payroll_runs_router.post(
+    "/bulk-18-months/async",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="6. Trigger 18-Month Payroll Bulk Run as Background Job"
+)
+def trigger_bulk_18_months_async(
+    operator_id: str = "HR_ADMIN",
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
+):
+    job_id = BackgroundJobService.create_18_month_payroll_job(operator_id=operator_id)
+    return {
+        "job_id": job_id,
+        "status": "ACCEPTED",
+        "message": "18-month payroll bulk calculation queued in background.",
+        "progress_url": f"/api/v1/payroll-runs/jobs/{job_id}/progress"
+    }
+
+
+@payroll_runs_router.get(
+    "/jobs/{job_id}/progress",
+    summary="7. Get Background Payroll Job Live Progress"
+)
+def get_bulk_payroll_job_progress(
+    job_id: str,
+    current_user: Any = Depends(require_role(["ADMIN", "HR"])),
+):
+    progress = BackgroundJobService.get_job_progress(job_id=job_id)
+    if not progress:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Job '{job_id}' not found."
+        )
+    return progress
