@@ -1,15 +1,16 @@
-# LedgerForge — Required Libraries
-# Run: pip install -r requirements.txt
-
-fastapi==0.115.0        # Web framework — API build panna
-uvicorn==0.30.6         # ASGI server — FastAPI run panna
-httpx==0.27.2           # HTTP client — testing-ku use pannrom
-pytest==8.3.3           # Testing framework — tests run panna
-python-dotenv==1.0.1    # .env file read panna
-sqlalchemy>=2.0.0       # Database ORM & SQL Toolkit
-pydantic-settings>=2.2  # Settings management via environment variables
-alembic>=1.13.0         # Database migrations management
-pandas>=2.0.0           # Data processing and CSV loading
-email-validator>=2.0.0  # Email validation for Pydantic EmailStr
-reportlab>=4.0.0        # PDF generation engine for payslips (Task 8)
-jinja2>=3.1.0           # Templating engine for payslip rendering (Task 8)
+fastapi==0.115.0
+uvicorn==0.30.6
+httpx==0.27.2
+pytest==8.3.3
+pytest-cov==7.1.0
+python-dotenv==1.0.1
+sqlalchemy>=2.0.0
+pydantic-settings>=2.2
+alembic>=1.13.0
+pandas>=2.0.0
+email-validator>=2.0.0
+reportlab>=4.0.0
+jinja2>=3.1.0
+bcrypt>=4.0.0
+PyJWT>=2.8.0
+redis>=5.0.0
