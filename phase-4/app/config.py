@@ -1,0 +1,20 @@
+import os
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT_DIRECTORY = Path(__file__).resolve().parent.parent
+DEFAULT_DATABASE_FILE_PATH = PROJECT_ROOT_DIRECTORY / "ledgerforge.db"
+
+
+class Settings(BaseSettings):
+    app_name: str = "LedgerForge"
+    app_env: str = "development"
+    debug: bool = False
+    database_url: str = f"sqlite:///{DEFAULT_DATABASE_FILE_PATH.as_posix()}"
+    secret_key: str = os.getenv("SECRET_KEY", "temporary-dev-insecure-key-change-in-env")
+    access_token_expire_minutes: int = 60
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+settings = Settings()
