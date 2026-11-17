@@ -126,3 +126,44 @@ This repository strictly adheres to Aura Workforce evaluation standards:
 * **No Bloat:** `node_modules/`, `venv/`, `.env` secrets, and binary caches are strictly excluded via `.gitignore`.
 * **No Nested `.git` folders:** Verified clean directories to prevent empty or submodule-locked folders on GitHub.
 * **Atomic Commits:** Each phase preserved with clear milestone commit history.
+
+
+## Release Candidate Setup: Quick Start Guide
+
+Any new team member or DevOps engineer can run the complete LedgerForge enterprise stack using Docker:
+
+### Prerequisites
+- Docker Engine (v24.0 or higher)
+- Docker Compose (v2.20 or higher)
+- Git
+
+### Step 1: Clone the Repository
+```bash
+git clone https://github.com/your-org/ledgerforge.git
+cd ledgerforge/phase-4
+```
+
+### Step 2: Configure Environment Variables
+```bash
+cp .env.docker.example .env
+```
+
+### Step 3: Launch Multi-Container Stack
+```bash
+docker compose up -d --build
+```
+
+### Step 4: Verify System Health
+```bash
+curl http://localhost:8000/health
+```
+
+### Step 5: Run Automated Tests
+```bash
+docker compose exec api pytest tests/ -v
+```
+
+### Services Architecture
+- Web API: `http://localhost:8000` (FastAPI with `/api/v1` routes)
+- Background Queue: `localhost:6379` (Redis 7 broker)
+- Database: SQLite persistent volume mounted at `/app/data/ledgerforge.db`
