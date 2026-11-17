@@ -10,7 +10,9 @@ from sqlalchemy import func
 from app.models.expense import Expense
 from app.models.vendor import Vendor
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 CANONICAL_DATA_DIRECTORY = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+FALLBACK_DATA_DIRECTORY = PROJECT_ROOT / "data" / "csv"
 TWO_DECIMAL_PLACES = Decimal("0.01")
 
 class SpendReportService:
@@ -21,7 +23,12 @@ class SpendReportService:
         canonical_csv_path: Optional[Path] = None
     ):
         self.database_session = database_session
-        self.canonical_csv_path = canonical_csv_path or (CANONICAL_DATA_DIRECTORY / "expenses.csv")
+        if canonical_csv_path and Path(canonical_csv_path).exists():
+            self.canonical_csv_path = Path(canonical_csv_path)
+        elif (CANONICAL_DATA_DIRECTORY / "expenses.csv").exists():
+            self.canonical_csv_path = CANONICAL_DATA_DIRECTORY / "expenses.csv"
+        else:
+            self.canonical_csv_path = FALLBACK_DATA_DIRECTORY / "expenses.csv"
 
     @staticmethod
     def _quantize(val: Any) -> Decimal:

@@ -16,7 +16,9 @@ from app.schemas.ledger_schema import (
     JournalEntryReadSchema,
 )
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 CANONICAL_DATA_DIRECTORY = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+FALLBACK_DATA_DIRECTORY = PROJECT_ROOT / "data" / "csv"
 TWO_DECIMAL_PLACES = Decimal("0.01")
 
 
@@ -67,7 +69,12 @@ class PayrollRunService:
             if _shared_ledger_service is None:
                 _shared_ledger_service = DoubleEntryLedgerService()
             self.ledger_service = _shared_ledger_service
-        self.canonical_data_dir = canonical_data_dir or CANONICAL_DATA_DIRECTORY
+        if canonical_data_dir and canonical_data_dir.exists():
+            self.canonical_data_dir = canonical_data_dir
+        elif CANONICAL_DATA_DIRECTORY.exists():
+            self.canonical_data_dir = CANONICAL_DATA_DIRECTORY
+        else:
+            self.canonical_data_dir = FALLBACK_DATA_DIRECTORY
 
     @staticmethod
     def _quantize(value: Any) -> Decimal:

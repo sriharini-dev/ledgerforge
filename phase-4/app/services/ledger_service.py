@@ -12,7 +12,9 @@ from app.schemas.ledger_schema import (
     AccountBalanceQuerySchema,
 )
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 CANONICAL_DATA_DIRECTORY = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+FALLBACK_DATA_DIRECTORY = PROJECT_ROOT / "data" / "csv"
 TWO_DECIMAL_PLACES = Decimal("0.01")
 
 
@@ -30,19 +32,30 @@ class NonExistentAccountCodeException(KeyError):
 
 class DoubleEntryLedgerService:
     def __init__(self, data_directory_path: Optional[Path] = None):
-        self.data_directory_path = data_directory_path or CANONICAL_DATA_DIRECTORY
+        if data_directory_path and data_directory_path.exists():
+            self.data_directory_path = data_directory_path
+        elif CANONICAL_DATA_DIRECTORY.exists():
+            self.data_directory_path = CANONICAL_DATA_DIRECTORY
+        else:
+            self.data_directory_path = FALLBACK_DATA_DIRECTORY
         self._load_chart_of_accounts_and_ledgers()
 
     def _load_chart_of_accounts_and_ledgers(self) -> None:
-        chart_of_accounts_file = self.data_directory_path / "chart_of_accounts.csv"
-        journal_entries_file = self.data_directory_path / "journal_entries.csv"
-        journal_lines_file = self.data_directory_path / "journal_lines.csv"
+        target_dir = self.data_directory_path
+        chart_of_accounts_file = target_dir / "chart_of_accounts.csv"
+        journal_entries_file = target_dir / "journal_entries.csv"
+        journal_lines_file = target_dir / "journal_lines.csv"
 
-        self.chart_of_accounts_dataframe = pd.read_csv(chart_of_accounts_file)
-        self.journal_entries_dataframe = pd.read_csv(journal_entries_file)
-        self.journal_lines_dataframe = pd.read_csv(journal_lines_file)
-
-        self.chart_of_accounts_lookup: Dict[int, Dict[str, Any]] = self.chart_of_accounts_dataframe.set_index("account_code").to_dict(orient="index")
+        if chart_of_accounts_file.exists() and journal_entries_file.exists() and journal_lines_file.exists():
+            self.chart_of_accounts_dataframe = pd.read_csv(chart_of_accounts_file)
+            self.journal_entries_dataframe = pd.read_csv(journal_entries_file)
+            self.journal_lines_dataframe = pd.read_csv(journal_lines_file)
+            self.chart_of_accounts_lookup: Dict[int, Dict[str, Any]] = self.chart_of_accounts_dataframe.set_index("account_code").to_dict(orient="index")
+        else:
+            self.chart_of_accounts_dataframe = pd.DataFrame()
+            self.journal_entries_dataframe = pd.DataFrame()
+            self.journal_lines_dataframe = pd.DataFrame()
+            self.chart_of_accounts_lookup = {}
 
     @staticmethod
     def _quantize_monetary_decimal(monetary_amount: Union[Decimal, float, int, str]) -> Decimal:

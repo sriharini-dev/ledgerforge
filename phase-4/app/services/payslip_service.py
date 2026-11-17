@@ -19,27 +19,46 @@ from reportlab.platypus import (
 
 from app.services.currency_formatter import format_indian_currency
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 CANONICAL_DATA_DIR = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+FALLBACK_DATA_DIR = PROJECT_ROOT / "data" / "csv"
 DEFAULT_PAYSLIP_DIR = Path("data/output/payslips")
 
 
 class PayslipService:
 
     def __init__(self, data_directory: Optional[Path] = None):
-        self.data_directory = data_directory or CANONICAL_DATA_DIR
+        if data_directory and data_directory.exists():
+            self.data_directory = data_directory
+        elif CANONICAL_DATA_DIR.exists():
+            self.data_directory = CANONICAL_DATA_DIR
+        else:
+            self.data_directory = FALLBACK_DATA_DIR
         self._load_reference_tables()
 
     def _load_reference_tables(self) -> None:
-        self.payroll_items_df = pd.read_csv(self.data_directory / "payroll_items.csv")
-        self.payroll_runs_df = pd.read_csv(self.data_directory / "payroll_runs.csv")
-        self.employees_df = pd.read_csv(self.data_directory / "employees.csv")
-        self.departments_df = pd.read_csv(self.data_directory / "departments.csv")
-        self.roles_df = pd.read_csv(self.data_directory / "roles.csv")
+        target_dir = self.data_directory
+        try:
+            self.payroll_items_df = pd.read_csv(target_dir / "payroll_items.csv") if (target_dir / "payroll_items.csv").exists() else pd.DataFrame()
+            self.payroll_runs_df = pd.read_csv(target_dir / "payroll_runs.csv") if (target_dir / "payroll_runs.csv").exists() else pd.DataFrame()
+            self.employees_df = pd.read_csv(target_dir / "employees.csv") if (target_dir / "employees.csv").exists() else pd.DataFrame()
+            self.departments_df = pd.read_csv(target_dir / "departments.csv") if (target_dir / "departments.csv").exists() else pd.DataFrame()
+            self.roles_df = pd.read_csv(target_dir / "roles.csv") if (target_dir / "roles.csv").exists() else pd.DataFrame()
 
-        self.employee_lookup = self.employees_df.set_index("employee_id").to_dict(orient="index")
-        self.department_lookup = self.departments_df.set_index("department_id")["department_name"].to_dict()
-        self.role_lookup = self.roles_df.set_index("role_id")["role_title"].to_dict()
-        self.run_lookup = self.payroll_runs_df.set_index("run_id").to_dict(orient="index")
+            self.employee_lookup = self.employees_df.set_index("employee_id").to_dict(orient="index") if not self.employees_df.empty and "employee_id" in self.employees_df.columns else {}
+            self.department_lookup = self.departments_df.set_index("department_id")["department_name"].to_dict() if not self.departments_df.empty and "department_id" in self.departments_df.columns else {}
+            self.role_lookup = self.roles_df.set_index("role_id")["role_title"].to_dict() if not self.roles_df.empty and "role_id" in self.roles_df.columns else {}
+            self.run_lookup = self.payroll_runs_df.set_index("run_id").to_dict(orient="index") if not self.payroll_runs_df.empty and "run_id" in self.payroll_runs_df.columns else {}
+        except Exception:
+            self.payroll_items_df = pd.DataFrame()
+            self.payroll_runs_df = pd.DataFrame()
+            self.employees_df = pd.DataFrame()
+            self.departments_df = pd.DataFrame()
+            self.roles_df = pd.DataFrame()
+            self.employee_lookup = {}
+            self.department_lookup = {}
+            self.role_lookup = {}
+            self.run_lookup = {}
 
     def get_payslip_data(self, employee_id: str, run_id: str) -> Optional[Dict[str, Any]]:
         matched_records = self.payroll_items_df[
