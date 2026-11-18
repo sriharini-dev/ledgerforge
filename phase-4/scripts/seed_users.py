@@ -7,6 +7,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from app.database import Base, DatabaseSessionFactory, database_engine
 from app.models.user import User
+from app.models.employee import Employee
 from app.core.security import hash_password
 
 
@@ -60,12 +61,17 @@ def seed_demo_users():
         for user_data in demo_users:
             existing = session.query(User).filter(User.email == user_data["email"]).first()
             if not existing:
+                emp_id = user_data["employee_id"]
+                if emp_id:
+                    emp_exists = session.query(Employee).filter(Employee.employee_id == emp_id).first()
+                    if not emp_exists:
+                        emp_id = None
                 new_user = User(
                     user_id=user_data["user_id"],
                     email=user_data["email"],
                     hashed_password=hash_password(user_data["plain_password"]),
                     role=user_data["role"],
-                    employee_id=user_data["employee_id"],
+                    employee_id=emp_id,
                     is_active=user_data["is_active"],
                 )
                 session.add(new_user)

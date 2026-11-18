@@ -8,13 +8,14 @@ Phase 2 (Task 6): Holidays, Leave Types, Leave Balances, Leave Requests, and Att
 """
 
 import sys
+sys.stdout.reconfigure(line_buffering=True)
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
-from sqlalchemy import delete, func, select
+from sqlalchemy import bindparam, delete, func, select, update
 from sqlalchemy.orm import Session
 
 PROJECT_ROOT_DIRECTORY = Path(__file__).resolve().parent.parent
@@ -145,8 +146,16 @@ def load_roles_from_csv(source_directory_path: Path, database_session: Session) 
 def load_employees_from_csv(source_directory_path: Path, database_session: Session) -> int:
     raw_dataframe = pd.read_csv(source_directory_path / "employees.csv")
     cleaned_records = clean_employees_records_with_pandas(raw_dataframe)
+    mgr_map = {r["employee_id"]: r.get("manager_id") for r in cleaned_records}
+    def get_hierarchy_depth(eid: str) -> int:
+        mid = mgr_map.get(eid)
+        if not mid or pd.isna(mid):
+            return 0
+        return 1 + get_hierarchy_depth(mid)
+    cleaned_records.sort(key=lambda r: get_hierarchy_depth(r["employee_id"]))
     employee_instances = [Employee(**record) for record in cleaned_records]
     database_session.add_all(employee_instances)
+    database_session.flush()
     return len(employee_instances)
 
 
@@ -279,15 +288,23 @@ def load_leave_requests_from_csv(source_directory_path: Path, database_session: 
         lambda val: parse_optional_decimal(val, default=Decimal("0.0"))
     )
     raw_dataframe["reason"] = raw_dataframe["reason"].apply(
-        lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan") else str(val).strip()
+        lambda val: None if pd.isna(val) or str(val).strip().lower() in ("", "nan", "none") else str(val).strip()
     )
     raw_dataframe["approver_id"] = raw_dataframe["approver_id"].apply(
-        lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan") else str(val).strip()
+        lambda val: None if pd.isna(val) or str(val).strip().lower() in ("", "nan", "none") else str(val).strip()
     )
 
     records = raw_dataframe.to_dict(orient="records")
-    database_session.add_all([LeaveRequest(**r) for r in records])
-    return len(records)
+    cleaned_leave_requests = []
+    for r in records:
+        if r.get("approver_id") in (None, "NaN", "nan", "None") or pd.isna(r.get("approver_id")):
+            r["approver_id"] = None
+        if r.get("reason") in (None, "NaN", "nan", "None") or pd.isna(r.get("reason")):
+            r["reason"] = None
+        cleaned_leave_requests.append(LeaveRequest(**r))
+
+    database_session.add_all(cleaned_leave_requests)
+    return len(cleaned_leave_requests)
 
 
 def load_attendance_from_csv_in_chunks(
@@ -312,30 +329,34 @@ def load_attendance_from_csv_in_chunks(
             lambda val: parse_optional_decimal(val, default=Decimal("0.00"))
         )
         chunk_df["leave_type_code"] = chunk_df["leave_type_code"].apply(
-            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+            lambda val: None if pd.isna(val) or str(val).strip().lower() in ("", "nan", "none") else str(val).strip()
         )
         chunk_df["check_in"] = chunk_df["check_in"].apply(
-            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+            lambda val: None if pd.isna(val) or str(val).strip().lower() in ("", "nan", "none") else str(val).strip()
         )
         chunk_df["check_out"] = chunk_df["check_out"].apply(
-            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+            lambda val: None if pd.isna(val) or str(val).strip().lower() in ("", "nan", "none") else str(val).strip()
         )
         chunk_df["late_flag"] = chunk_df["late_flag"].apply(
-            lambda val: "N" if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+            lambda val: "N" if pd.isna(val) or str(val).strip().lower() in ("", "nan", "none") else str(val).strip()
         )
         chunk_df["data_quality_flag"] = chunk_df["data_quality_flag"].apply(
-            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+            lambda val: None if pd.isna(val) or str(val).strip().lower() in ("", "nan", "none") else str(val).strip()
         )
         chunk_df["department_id"] = chunk_df["department_id"].apply(
-            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+            lambda val: None if pd.isna(val) or str(val).strip().lower() in ("", "nan", "none") else str(val).strip()
         )
         chunk_df["source"] = chunk_df["source"].apply(
-            lambda val: None if pd.isna(val) or str(val).strip() in ("", "nan", "None") else str(val).strip()
+            lambda val: None if pd.isna(val) or str(val).strip().lower() in ("", "nan", "none") else str(val).strip()
         )
 
         records = chunk_df.to_dict(orient="records")
+        for r in records:
+            for k in ("leave_type_code", "check_in", "check_out", "data_quality_flag", "department_id", "source"):
+                if r.get(k) in (None, "NaN", "nan", "None") or pd.isna(r.get(k)):
+                    r[k] = None
         database_session.bulk_insert_mappings(Attendance, records)
-        database_session.flush()
+        database_session.commit()
         total_loaded_records += len(records)
         print(f"      [Chunk {chunk_index:02d}] Ingested {len(records):,} attendance records (Cumulative: {total_loaded_records:,})")
 
@@ -412,13 +433,15 @@ def execute_atomic_all_or_nothing_seeding_transaction(
         )
         print(f"   [+] Loaded {inserted_leave_requests_count} leave requests")
 
+        active_database_session.commit()
+        print("   [+] Enterprise master tables successfully committed.")
+
         print("   [+] Ingesting attendance records in chunks (150,000+ rows)...")
         inserted_attendance_count: int = load_attendance_from_csv_in_chunks(
-            csv_source_directory_path, active_database_session, chunksize=10000
+            csv_source_directory_path, active_database_session, chunksize=5000
         )
         print(f"   [+] Loaded {inserted_attendance_count:,} attendance records total")
 
-        print("\n[TRANSACTION] Committing atomic transaction to persistent database...")
         active_database_session.commit()
         print("[TRANSACTION] Atomic transaction successfully committed. All tables populated safely.")
 

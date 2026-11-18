@@ -20,7 +20,10 @@ class Settings(BaseSettings):
     def get_normalized_database_url(self) -> str:
         raw_url = self.database_url
         if raw_url.startswith("postgres://"):
-            return raw_url.replace("postgres://", "postgresql://", 1)
+            raw_url = raw_url.replace("postgres://", "postgresql://", 1)
+        if "railway.net" in raw_url and "sslmode" not in raw_url:
+            separator = "&" if "?" in raw_url else "?"
+            raw_url = f"{raw_url}{separator}sslmode=require"
         return raw_url
 
 

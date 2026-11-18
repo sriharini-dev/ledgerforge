@@ -15,6 +15,7 @@ normalized_database_url = settings.get_normalized_database_url()
 database_engine = create_engine(
     normalized_database_url,
     connect_args={"check_same_thread": False} if normalized_database_url.startswith("sqlite") else {},
+    pool_pre_ping=True,
 )
 
 DatabaseSessionFactory = sessionmaker(
