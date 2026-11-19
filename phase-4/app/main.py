@@ -1,5 +1,5 @@
 from fastapi import FastAPI, APIRouter
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from app.data import DEPARTMENTS
 from app.database import DatabaseSessionFactory
 from app.models.invoice import Client, Invoice, InvoiceItem, InvoicePayment
@@ -46,6 +46,44 @@ def get_financial_counts():
             "vendors": session.scalar(select(func.count()).select_from(Vendor)),
             "expenses": session.scalar(select(func.count()).select_from(Expense)),
         }
+
+@api_v1_router.get("/admin/all-table-counts", tags=["Admin Data Seeding"])
+def get_all_table_counts():
+    with DatabaseSessionFactory() as session:
+        table_names = [
+            "departments",
+            "roles",
+            "employees",
+            "employee_assignments",
+            "salary_components",
+            "salary_revisions",
+            "salary_structures",
+            "holidays",
+            "leave_types",
+            "leave_balances",
+            "leave_requests",
+            "attendance",
+            "users",
+            "tax_slabs",
+            "tax_parameters",
+            "statutory_rates",
+            "payroll_runs",
+            "payroll_items",
+            "clients",
+            "invoices",
+            "invoice_items",
+            "invoice_payments",
+            "vendors",
+            "expenses",
+        ]
+        counts = {}
+        for tbl in table_names:
+            try:
+                res = session.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar()
+                counts[tbl] = res
+            except Exception as e:
+                counts[tbl] = None
+        return counts
 
 api_v1_router.include_router(employees_router)
 api_v1_router.include_router(salary_router)
