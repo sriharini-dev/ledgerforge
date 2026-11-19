@@ -252,9 +252,24 @@
                     <div class="form-group">
                         <label for="payrollMonth">Payroll Cycle Month</label>
                         <select id="payrollMonth">
-                            <option value="2024-03" selected>2024-03 (March 2024)</option>
-                            <option value="2024-02">2024-02 (February 2024)</option>
-                            <option value="2024-01">2024-01 (January 2024)</option>
+                            <option value="2025-04" selected>2025-04 (April 2025)</option>
+                            <option value="2025-05">2025-05 (May 2025)</option>
+                            <option value="2025-06">2025-06 (June 2025)</option>
+                            <option value="2025-07">2025-07 (July 2025)</option>
+                            <option value="2025-08">2025-08 (August 2025)</option>
+                            <option value="2025-09">2025-09 (September 2025)</option>
+                            <option value="2025-10">2025-10 (October 2025)</option>
+                            <option value="2025-11">2025-11 (November 2025)</option>
+                            <option value="2025-12">2025-12 (December 2025)</option>
+                            <option value="2026-01">2026-01 (January 2026)</option>
+                            <option value="2026-02">2026-02 (February 2026)</option>
+                            <option value="2026-03">2026-03 (March 2026)</option>
+                            <option value="2026-04">2026-04 (April 2026)</option>
+                            <option value="2026-05">2026-05 (May 2026)</option>
+                            <option value="2026-06">2026-06 (June 2026)</option>
+                            <option value="2026-07">2026-07 (July 2026)</option>
+                            <option value="2026-08">2026-08 (August 2026)</option>
+                            <option value="2026-09">2026-09 (September 2026)</option>
                         </select>
                     </div>
                     <button class="btn" onclick="executePayrollRun()">1. Process Monthly Payroll</button>
@@ -265,8 +280,8 @@
                     <h2>Live Employee Payslip Lookup</h2>
                     <div id="payslipAlert" class="alert"></div>
                     <div class="form-group">
-                        <label for="empId">Employee ID</label>
-                        <input type="text" id="empId" value="EMP-0001" required>
+                        <label for="empId">Employee ID (e.g. EMP-0002 for Active)</label>
+                        <input type="text" id="empId" value="EMP-0002" required>
                     </div>
                     <button class="btn" onclick="lookupSalaryStructure()">Inspect Current Compensation</button>
                     <button class="btn btn-outline" onclick="downloadPayslipPdf()">Download Official PDF Payslip</button>
@@ -443,12 +458,39 @@
             }
         }
 
-        function downloadPayslipPdf() {
+        async function downloadPayslipPdf() {
             const token = localStorage.getItem(AUTH_STORAGE_KEY);
-            const empId = document.getElementById("empId").value;
+            const empId = document.getElementById("empId").value.trim();
             const month = document.getElementById("payrollMonth").value;
-            const pdfUrl = "/api/v1/payslips/" + empId + "/" + month + "/pdf";
-            window.open(pdfUrl + "?token=" + encodeURIComponent(token), "_blank");
+            const runId = "PR-" + month;
+            const alertBox = document.getElementById("payslipAlert");
+            alertBox.style.display = "none";
+
+            try {
+                const res = await fetch("/api/v1/payslips/" + empId + "/" + runId + "?format=pdf", {
+                    headers: { "Authorization": "Bearer " + token }
+                });
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    alertBox.innerText = data.detail || ("Download failed with status " + res.status);
+                    alertBox.className = "alert alert-error";
+                    alertBox.style.display = "block";
+                    return;
+                }
+                const blob = await res.blob();
+                const blobUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = blobUrl;
+                a.download = "payslip_" + empId + "_" + runId + ".pdf";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(blobUrl);
+            } catch (err) {
+                alertBox.innerText = err.message;
+                alertBox.className = "alert alert-error";
+                alertBox.style.display = "block";
+            }
         }
 
         window.onload = checkAuth;
