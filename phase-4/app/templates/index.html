@@ -415,7 +415,8 @@
                 }
                 const procData = await procRes.json();
                 if (procRes.ok) {
-                    alertBox.innerText = "Payroll processed successfully for " + month + ". Total Gross: ₹" + procData.total_gross_pay;
+                    const grossVal = parseFloat(procData.total_gross || procData.total_gross_pay || 0);
+                    alertBox.innerText = "Payroll processed successfully for " + month + ". Total Gross: ₹" + grossVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     alertBox.className = "alert alert-success";
                 } else {
                     alertBox.innerText = procData.detail || "Processing notice";
@@ -450,7 +451,7 @@
                 }
                 const data = await res.json();
                 if (res.ok) {
-                    alertBox.innerText = "Approved and posted to general ledger. Status: " + data.status;
+                    alertBox.innerText = "Approved and posted to general ledger. Status: " + data.status + (data.journal_entry_id ? " (" + data.journal_entry_id + ")" : "");
                     alertBox.className = "alert alert-success";
                 } else {
                     alertBox.innerText = data.detail || "Approval note";
@@ -483,10 +484,13 @@
                 }
                 const data = await res.json();
                 if (res.ok) {
+                    const gross = parseFloat(data.monthly_earnings || data.gross_pay || 0);
+                    const deductions = parseFloat(data.monthly_deductions || data.total_deductions || 0);
+                    const net = parseFloat(data.monthly_net_take_home || data.net_pay || 0);
                     document.getElementById("resEmpName").innerText = data.employee_id;
-                    document.getElementById("resGross").innerText = "₹" + (data.gross_pay || 0).toLocaleString();
-                    document.getElementById("resDeductions").innerText = "₹" + (data.total_deductions || 0).toLocaleString();
-                    document.getElementById("resNet").innerText = "₹" + (data.net_pay || 0).toLocaleString();
+                    document.getElementById("resGross").innerText = "₹" + gross.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    document.getElementById("resDeductions").innerText = "₹" + deductions.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    document.getElementById("resNet").innerText = "₹" + net.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     summaryBox.style.display = "block";
                 } else {
                     alertBox.innerText = data.detail || "Lookup failed";
