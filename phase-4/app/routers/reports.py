@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, status
 
 from app.core.auth_guard import require_role
+from app.core.cache import report_cache
 from app.services.financial_report_service import FinancialReportService
 from app.schemas.financial_report_schema import (
     TrialBalanceReportSchema,
@@ -15,7 +16,6 @@ reports_router = APIRouter(
     tags=["Core Financial Statements & General Ledger Reports"],
 )
 
-
 @reports_router.get(
     "/trial-balance",
     response_model=TrialBalanceReportSchema,
@@ -27,9 +27,14 @@ def get_trial_balance(
     end_date: Optional[date] = Query(None, description="End date (YYYY-MM-DD)"),
     current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
+    cache_key = f"tb:{str(start_date)}:{str(end_date)}"
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return cached
     service = FinancialReportService()
-    return service.generate_trial_balance(start_date=start_date, end_date=end_date)
-
+    result = service.generate_trial_balance(start_date=start_date, end_date=end_date)
+    report_cache.set(cache_key, result, ttl_seconds=60)
+    return result
 
 @reports_router.get(
     "/profit-and-loss",
@@ -42,9 +47,14 @@ def get_profit_and_loss(
     end_date: Optional[date] = Query(None, description="End date (YYYY-MM-DD)"),
     current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
+    cache_key = f"pnl:{str(start_date)}:{str(end_date)}"
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return cached
     service = FinancialReportService()
-    return service.generate_profit_and_loss(start_date=start_date, end_date=end_date)
-
+    result = service.generate_profit_and_loss(start_date=start_date, end_date=end_date)
+    report_cache.set(cache_key, result, ttl_seconds=60)
+    return result
 
 @reports_router.get(
     "/balance-sheet",
@@ -56,5 +66,11 @@ def get_balance_sheet(
     as_of_date: Optional[date] = Query(None, description="Effective as of date (YYYY-MM-DD)"),
     current_user: Any = Depends(require_role(["ADMIN", "HR"])),
 ):
+    cache_key = f"bs:{str(as_of_date)}"
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return cached
     service = FinancialReportService()
-    return service.generate_balance_sheet(as_of_date=as_of_date)
+    result = service.generate_balance_sheet(as_of_date=as_of_date)
+    report_cache.set(cache_key, result, ttl_seconds=60)
+    return result

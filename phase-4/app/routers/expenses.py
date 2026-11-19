@@ -177,3 +177,42 @@ def view_reconciliation(
 ):
     service = SpendReportService(session)
     return service.reconcile_monthly_totals_with_csv()
+
+@expenses_router.get(
+    "",
+    summary="List expenses with pagination",
+    status_code=status.HTTP_200_OK,
+)
+def list_expenses_paginated(
+    page: int = 1,
+    page_size: int = 20,
+    status_filter: Optional[str] = None,
+    session: Session = Depends(get_database_session),
+    current_user: Any = Depends(require_role(["ADMIN", "HR", "EMPLOYEE"])),
+):
+    from app.models.expense import Expense
+    offset = (page - 1) * page_size
+    query = session.query(Expense)
+    if status_filter:
+        query = query.filter(Expense.status == status_filter)
+    total_count = query.count()
+    items = query.order_by(Expense.expense_date.desc()).offset(offset).limit(page_size).all()
+    serialized = []
+    for exp in items:
+        serialized.append({
+            "expense_id": exp.expense_id,
+            "vendor_id": exp.vendor_id,
+            "expense_date": str(exp.expense_date),
+            "total_amount": float(exp.total_amount),
+            "status": exp.status,
+            "category_account": exp.category_account,
+            "description": exp.description,
+        })
+    total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
+    return {
+        "items": serialized,
+        "total_count": total_count,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+    }
