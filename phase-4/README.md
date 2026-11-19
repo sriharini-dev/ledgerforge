@@ -119,6 +119,25 @@ cd phase-3; pytest tests; cd ..
 
 ---
 
+## Production Release (Task 17: Public Cloud Deployment)
+
+LedgerForge is deployed live to the public internet using Railway Cloud Infrastructure and Hosted PostgreSQL:
+
+- **Live Production URL**: [https://ledgerforge-production-11d8b49f.up.railway.app](https://ledgerforge-production-11d8b49f.up.railway.app)
+- **Interactive API Documentation (Swagger)**: [https://ledgerforge-production-11d8b49f.up.railway.app/docs](https://ledgerforge-production-11d8b49f.up.railway.app/docs)
+- **Web UI Management Portal**: [https://ledgerforge-production-11d8b49f.up.railway.app/ui](https://ledgerforge-production-11d8b49f.up.railway.app/ui)
+- **Live Health Probe**: [https://ledgerforge-production-11d8b49f.up.railway.app/health](https://ledgerforge-production-11d8b49f.up.railway.app/health)
+- **Comprehensive Release Report**: [TASK_17_REPORT.md](docs/TASK_17_REPORT.md)
+
+### Verification Commands
+
+```bash
+python scripts/smoke_test.py https://ledgerforge-production-11d8b49f.up.railway.app
+python verify_ledgerforge.py checks
+```
+
+---
+
 ## Clean Repository Standards Compliance
 
 This repository strictly adheres to Aura Workforce evaluation standards:
