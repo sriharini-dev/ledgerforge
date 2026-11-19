@@ -1,7 +1,13 @@
-from fastapi import FastAPI, APIRouter
+import time
+import uuid
+import logging
+from datetime import datetime
+from fastapi import FastAPI, APIRouter, Request, Response, status
 from sqlalchemy import select, func, text
+
 from app.data import DEPARTMENTS
 from app.database import DatabaseSessionFactory
+from app.core.logging_config import configure_json_logging, logger
 from app.models.invoice import Client, Invoice, InvoiceItem, InvoicePayment
 from app.models.vendor import Vendor
 from app.models.expense import Expense
@@ -19,11 +25,37 @@ from app.routers.statutory_reports import statutory_reports_router
 from app.routers.reports import reports_router
 from app.routers.ui import ui_router
 
+configure_json_logging()
+
 app = FastAPI(
     title="LedgerForge API",
     version="1.0.0-rc1",
     description="Enterprise Workforce, Compensation, General Ledger, Invoicing, Expense, and Payroll Run Automation API",
 )
+
+@app.middleware("http")
+async def json_logging_middleware(request: Request, call_next):
+    start_time = time.perf_counter()
+    request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+    extra_record = logging.LogRecord(
+        name="app.request",
+        level=logging.INFO,
+        pathname="",
+        lineno=0,
+        msg=f"{request.method} {request.url.path} -> {response.status_code} in {duration_ms}ms",
+        args=(),
+        exc_info=None,
+    )
+    extra_record.request_id = request_id
+    extra_record.method = request.method
+    extra_record.path = request.url.path
+    extra_record.status_code = response.status_code
+    extra_record.duration_ms = duration_ms
+    logger.handle(extra_record)
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 @app.on_event("startup")
 def startup_event():
@@ -101,8 +133,24 @@ app.include_router(api_v1_router)
 app.include_router(ui_router)
 
 @app.get("/health", tags=["System"])
-def health_check():
-    return {"status": "ok"}
+def health_check(response: Response):
+    try:
+        with DatabaseSessionFactory() as session:
+            session.execute(text("SELECT 1")).scalar()
+        return {
+            "status": "healthy",
+            "database": "connected",
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "version": "1.0.0-rc1",
+        }
+    except Exception as e:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {
+            "status": "unhealthy",
+            "database": "disconnected",
+            "error": str(e),
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+        }
 
 @app.get("/api/v1/departments", tags=["Departments"])
 def get_departments():
