@@ -1,5 +1,11 @@
 from fastapi import FastAPI, APIRouter
+from sqlalchemy import select, func
 from app.data import DEPARTMENTS
+from app.database import DatabaseSessionFactory
+from app.models.invoice import Client, Invoice, InvoiceItem, InvoicePayment
+from app.models.vendor import Vendor
+from app.models.expense import Expense
+from app.services.financial_seed_service import seed_all_financials, seed_all_financials_if_needed
 from app.routers.employees import employees_router
 from app.routers.salary import salary_router
 from app.routers.attendance import attendance_router
@@ -19,7 +25,27 @@ app = FastAPI(
     description="Enterprise Workforce, Compensation, General Ledger, Invoicing, Expense, and Payroll Run Automation API",
 )
 
+@app.on_event("startup")
+def startup_event():
+    seed_all_financials_if_needed()
+
 api_v1_router = APIRouter(prefix="/api/v1")
+
+@api_v1_router.post("/admin/seed-financials", tags=["Admin Data Seeding"])
+def run_financial_seed():
+    return seed_all_financials()
+
+@api_v1_router.get("/admin/financial-counts", tags=["Admin Data Seeding"])
+def get_financial_counts():
+    with DatabaseSessionFactory() as session:
+        return {
+            "clients": session.scalar(select(func.count()).select_from(Client)),
+            "invoices": session.scalar(select(func.count()).select_from(Invoice)),
+            "invoice_items": session.scalar(select(func.count()).select_from(InvoiceItem)),
+            "invoice_payments": session.scalar(select(func.count()).select_from(InvoicePayment)),
+            "vendors": session.scalar(select(func.count()).select_from(Vendor)),
+            "expenses": session.scalar(select(func.count()).select_from(Expense)),
+        }
 
 api_v1_router.include_router(employees_router)
 api_v1_router.include_router(salary_router)
@@ -36,11 +62,9 @@ api_v1_router.include_router(reports_router)
 app.include_router(api_v1_router)
 app.include_router(ui_router)
 
-
 @app.get("/health", tags=["System"])
 def health_check():
     return {"status": "ok"}
-
 
 @app.get("/api/v1/departments", tags=["Departments"])
 def get_departments():
