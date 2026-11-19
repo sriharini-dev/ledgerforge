@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     debug: bool = False
     database_url: str = f"sqlite:///{DEFAULT_DATABASE_FILE_PATH.as_posix()}"
     secret_key: str = os.getenv("SECRET_KEY", "temporary-dev-insecure-key-change-in-env")
-    access_token_expire_minutes: int = 60
+    access_token_expire_minutes: int = 1440
     data_dir: str = str(PROJECT_ROOT_DIRECTORY / "data" / "csv")
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

@@ -317,7 +317,24 @@
         const AUTH_STORAGE_KEY = "ledgerforge_access_token";
 
         function checkAuth() {
-            const token = localStorage.getItem(AUTH_STORAGE_KEY);
+            let token = localStorage.getItem(AUTH_STORAGE_KEY);
+            if (token) {
+                try {
+                    const base64Url = token.split('.')[1];
+                    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                    const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+                        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+                    }).join(''));
+                    const payload = JSON.parse(jsonPayload);
+                    if (payload.exp && payload.exp * 1000 <= Date.now()) {
+                        localStorage.removeItem(AUTH_STORAGE_KEY);
+                        token = null;
+                    }
+                } catch (e) {
+                    localStorage.removeItem(AUTH_STORAGE_KEY);
+                    token = null;
+                }
+            }
             if (token) {
                 document.getElementById("loginCard").style.display = "none";
                 document.getElementById("dashboardSection").style.display = "block";
@@ -327,6 +344,15 @@
                 document.getElementById("dashboardSection").style.display = "none";
                 document.getElementById("logoutBtn").style.display = "none";
             }
+        }
+
+        function handleUnauthorized() {
+            localStorage.removeItem(AUTH_STORAGE_KEY);
+            checkAuth();
+            const alertBox = document.getElementById("loginAlert");
+            alertBox.innerText = "Your login session expired. Please sign in again.";
+            alertBox.className = "alert alert-error";
+            alertBox.style.display = "block";
         }
 
         async function handleLogin(e) {
@@ -375,10 +401,18 @@
                     method: "POST",
                     headers: { "Authorization": "Bearer " + token }
                 });
+                if (draftRes.status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
                 const procRes = await fetch("/api/v1/payroll-runs/" + month + "/process", {
                     method: "POST",
                     headers: { "Authorization": "Bearer " + token }
                 });
+                if (procRes.status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
                 const procData = await procRes.json();
                 if (procRes.ok) {
                     alertBox.innerText = "Payroll processed successfully for " + month + ". Total Gross: ₹" + procData.total_gross_pay;
@@ -410,6 +444,10 @@
                     },
                     body: JSON.stringify({ approver_id: "ADMIN-01", idempotency_key: "run-" + month })
                 });
+                if (res.status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
                 const data = await res.json();
                 if (res.ok) {
                     alertBox.innerText = "Approved and posted to general ledger. Status: " + data.status;
@@ -439,6 +477,10 @@
                 const res = await fetch("/api/v1/employees/" + empId + "/salary/current", {
                     headers: { "Authorization": "Bearer " + token }
                 });
+                if (res.status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
                 const data = await res.json();
                 if (res.ok) {
                     document.getElementById("resEmpName").innerText = data.employee_id;
@@ -470,6 +512,10 @@
                 const res = await fetch("/api/v1/payslips/" + empId + "/" + runId + "?format=pdf", {
                     headers: { "Authorization": "Bearer " + token }
                 });
+                if (res.status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
                 if (!res.ok) {
                     const data = await res.json().catch(() => ({}));
                     alertBox.innerText = data.detail || ("Download failed with status " + res.status);
