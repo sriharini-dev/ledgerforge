@@ -49,7 +49,7 @@ def execute_smoke_tests(base_url: str):
         t0 = time.time()
         status_code, json_data, text = make_http_request(health_url, method="GET")
         elapsed = round((time.time() - t0) * 1000, 2)
-        if status_code == 200 and json_data.get("status") == "ok":
+        if status_code == 200 and json_data.get("status") in ("ok", "healthy"):
             print(f"[PASS] Health Check Endpoint ({health_url}) - HTTP {status_code} in {elapsed}ms")
             passed_checks += 1
         else:

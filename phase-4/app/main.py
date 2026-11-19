@@ -138,7 +138,8 @@ def health_check(response: Response):
         with DatabaseSessionFactory() as session:
             session.execute(text("SELECT 1")).scalar()
         return {
-            "status": "healthy",
+            "status": "ok",
+            "health": "healthy",
             "database": "connected",
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "version": "1.0.0-rc1",
