@@ -62,6 +62,9 @@ def get_employee_current_salary(
 
     return EmployeeSalaryStructureResponse(
         employee_id=employee_id,
+        employee_name=employee.full_name,
+        employment_status=employee.employment_status,
+        exit_date=employee.exit_date,
         as_of_date=target_date,
         monthly_earnings=summary_data["monthly_earnings"],
         monthly_deductions=summary_data["monthly_deductions"],

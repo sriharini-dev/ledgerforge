@@ -487,7 +487,11 @@
                     const gross = parseFloat(data.monthly_earnings || data.gross_pay || 0);
                     const deductions = parseFloat(data.monthly_deductions || data.total_deductions || 0);
                     const net = parseFloat(data.monthly_net_take_home || data.net_pay || 0);
-                    document.getElementById("resEmpName").innerText = data.employee_id;
+                    let nameDisplay = data.employee_name ? (data.employee_name + " (" + data.employee_id + ")") : data.employee_id;
+                    if (data.employment_status && data.employment_status !== "Active") {
+                        nameDisplay += " [" + data.employment_status.toUpperCase() + (data.exit_date ? " - " + data.exit_date : "") + "]";
+                    }
+                    document.getElementById("resEmpName").innerText = nameDisplay;
                     document.getElementById("resGross").innerText = "₹" + gross.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     document.getElementById("resDeductions").innerText = "₹" + deductions.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     document.getElementById("resNet").innerText = "₹" + net.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

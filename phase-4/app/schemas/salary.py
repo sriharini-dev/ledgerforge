@@ -20,6 +20,9 @@ class SalaryComponentItemResponse(BaseModel):
 
 class EmployeeSalaryStructureResponse(BaseModel):
     employee_id: str = Field(description="Employee identifier")
+    employee_name: Optional[str] = Field(None, description="Employee full legal name")
+    employment_status: Optional[str] = Field(None, description="Employment status")
+    exit_date: Optional[date] = Field(None, description="Separation or exit date if departed")
     as_of_date: date = Field(description="Calendar query date evaluated for active compensation")
     monthly_earnings: Decimal = Field(description="Total monthly earnings before deductions")
     monthly_deductions: Decimal = Field(description="Total monthly statutory and optional deductions")
