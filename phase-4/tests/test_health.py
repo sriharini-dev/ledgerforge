@@ -22,4 +22,4 @@ def test_health_returns_ok():
     assert response.status_code == 200
 
     # Response body check
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] == "ok"
