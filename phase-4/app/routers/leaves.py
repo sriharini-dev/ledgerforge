@@ -33,6 +33,8 @@ class LeaveApplicationRequest(BaseModel):
     end_date: date = Field(..., json_schema_extra={"example": "2026-05-06"})
     reason: Optional[str] = Field(None, json_schema_extra={"example": "Personal work"})
     auto_reject_if_insufficient: bool = Field(False)
+    is_half_day: bool = Field(False, description="True for half-day leave", json_schema_extra={"example": False})
+    half_day_session: Optional[str] = Field(None, description="FIRST_HALF or SECOND_HALF", json_schema_extra={"example": "FIRST_HALF"})
 
 
 class LeaveActionRequest(BaseModel):
@@ -54,6 +56,8 @@ def submit_leave_application(
             reason=payload.reason,
             database_session=database_session,
             auto_reject_if_insufficient=payload.auto_reject_if_insufficient,
+            is_half_day=payload.is_half_day,
+            half_day_session=payload.half_day_session,
         )
         return {
             "message": "Leave application processed successfully",
@@ -63,6 +67,8 @@ def submit_leave_application(
             "days": float(leave_request.days),
             "status": leave_request.status,
             "applied_on": str(leave_request.applied_on),
+            "is_half_day": leave_request.is_half_day,
+            "half_day_session": leave_request.half_day_session,
         }
     except EmployeeNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

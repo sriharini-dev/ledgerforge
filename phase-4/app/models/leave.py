@@ -2,7 +2,7 @@
 from datetime import date
 from decimal import Decimal
 from typing import Optional
-from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -221,6 +221,17 @@ class LeaveRequest(Base):
         Numeric(5, 1),
         nullable=False,
         comment="Total billable leave days requested (excluding weekends & holidays)",
+    )
+    is_half_day: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        comment="True if leave is for half working day",
+    )
+    half_day_session: Mapped[Optional[str]] = mapped_column(
+        String(20),
+        nullable=True,
+        comment="Session indicator: FIRST_HALF or SECOND_HALF",
     )
     reason: Mapped[Optional[str]] = mapped_column(
         String(255),

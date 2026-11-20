@@ -140,6 +140,8 @@ def apply_leave(
     reason: Optional[str],
     database_session: Session,
     auto_reject_if_insufficient: bool = False,
+    is_half_day: bool = False,
+    half_day_session: Optional[str] = None,
 ) -> LeaveRequest:
     sanitized_emp_id = employee_id.strip()
     sanitized_type_code = leave_type_code.strip().upper()
@@ -152,12 +154,27 @@ def apply_leave(
     if not leave_type:
         raise LeaveTypeNotFoundError(f"Leave type '{sanitized_type_code}' does not exist.")
 
-    net_days, _, _ = calculate_working_days(start_date, end_date, database_session)
-    if net_days <= Decimal("0.0"):
-        raise ZeroWorkingDaysError(
-            f"Requested leave from {start_date} to {end_date} has 0 working days "
-            f"(dates fall entirely on weekends or declared company holidays)."
-        )
+    if is_half_day:
+        if start_date != end_date:
+            raise InvalidDateRangeError("Half-day leave must start and end on the exact same date.")
+        session_code = (half_day_session or "FIRST_HALF").strip().upper()
+        if session_code not in ("FIRST_HALF", "SECOND_HALF"):
+            session_code = "FIRST_HALF"
+        half_day_session = session_code
+
+        net_full, _, _ = calculate_working_days(start_date, end_date, database_session)
+        if net_full <= Decimal("0.0"):
+            raise ZeroWorkingDaysError(
+                f"Requested half-day leave on {start_date} falls on a weekend or company holiday."
+            )
+        net_days = Decimal("0.5")
+    else:
+        net_days, _, _ = calculate_working_days(start_date, end_date, database_session)
+        if net_days <= Decimal("0.0"):
+            raise ZeroWorkingDaysError(
+                f"Requested leave from {start_date} to {end_date} has 0 working days "
+                f"(dates fall entirely on weekends or declared company holidays)."
+            )
 
     fy = compute_financial_year(start_date)
     balance = get_leave_balance(sanitized_emp_id, fy, database_session)
@@ -188,6 +205,8 @@ def apply_leave(
                 applied_on=date.today(),
                 approver_id=None,
                 decided_on=date.today(),
+                is_half_day=is_half_day,
+                half_day_session=half_day_session,
             )
             database_session.add(rejected_request)
             database_session.commit()
@@ -213,6 +232,8 @@ def apply_leave(
         applied_on=date.today(),
         approver_id=None,
         decided_on=None,
+        is_half_day=is_half_day,
+        half_day_session=half_day_session,
     )
 
     database_session.add(leave_request)
