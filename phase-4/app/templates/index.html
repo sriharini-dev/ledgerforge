@@ -237,16 +237,13 @@
             <form id="loginForm" onsubmit="handleLogin(event)">
                 <div class="form-group">
                     <label for="email">Work Email</label>
-                    <input type="email" id="email" placeholder="e.g. admin@ledgerforge.io" required>
+                    <input type="email" id="email" placeholder="Enter work email (e.g. admin@ledgerforge.io)" required autocomplete="username">
                 </div>
                 <div class="form-group">
                     <label for="password">Password</label>
-                    <input type="password" id="password" placeholder="Enter your secure password" required>
+                    <input type="password" id="password" placeholder="Enter password" required autocomplete="current-password">
                 </div>
                 <button type="submit" class="btn" id="loginBtn">Authenticate & Enter Portal</button>
-                <div style="margin-top: 1rem; border-top: 1px dashed var(--border); padding-top: 0.8rem;">
-                    <button type="button" class="btn btn-outline" style="width: 100%; font-size: 0.85rem; margin-top: 0;" onclick="fillCredentials('admin@ledgerforge.io', 'AdminPassword@123')">Fill Admin Credentials</button>
-                </div>
             </form>
         </div>
 
@@ -275,7 +272,8 @@
                     <div class="form-group">
                         <label for="payrollMonth">Payroll Cycle Month</label>
                         <select id="payrollMonth">
-                            <option value="2025-04" selected>2025-04 (April 2025)</option>
+                            <option value="" disabled selected>-- Select Payroll Month --</option>
+                            <option value="2025-04">2025-04 (April 2025)</option>
                             <option value="2025-05">2025-05 (May 2025)</option>
                             <option value="2025-06">2025-06 (June 2025)</option>
                             <option value="2025-07">2025-07 (July 2025)</option>
@@ -320,7 +318,7 @@
                     <div id="payslipAlert" class="alert"></div>
                     <div class="form-group">
                         <label for="empId">Employee ID</label>
-                        <input type="text" id="empId" placeholder="e.g. EMP-0002" value="EMP-0002" required>
+                        <input type="text" id="empId" placeholder="Enter Employee ID (e.g. EMP-0001)" value="" required>
                     </div>
                     <button class="btn" onclick="lookupSalaryStructure()">Inspect Current Compensation</button>
                     <button class="btn btn-outline" onclick="downloadPayslipPdf()">Download Official PDF Payslip</button>
@@ -466,6 +464,12 @@
             const alertBox = document.getElementById("payrollAlert");
 
             alertBox.style.display = "none";
+            if (!month) {
+                alertBox.innerText = "Please select a Payroll Cycle Month from the dropdown first.";
+                alertBox.className = "alert alert-error";
+                alertBox.style.display = "block";
+                return;
+            }
             try {
                 const draftResponse = await fetch("/api/v1/payroll-runs/" + month + "/draft", {
                     method: "POST",
@@ -507,6 +511,12 @@
             const authenticatedUser = getActiveUserIdentifier();
 
             alertBox.style.display = "none";
+            if (!month) {
+                alertBox.innerText = "Please select a Payroll Cycle Month from the dropdown first.";
+                alertBox.className = "alert alert-error";
+                alertBox.style.display = "block";
+                return;
+            }
             try {
                 const response = await fetch("/api/v1/payroll-runs/" + month + "/approve-and-post", {
                     method: "POST",
@@ -637,6 +647,13 @@
             alertBox.style.display = "none";
             summaryBox.style.display = "none";
 
+            if (!employeeId) {
+                alertBox.innerText = "Please enter an Employee ID (e.g. EMP-0001, EMP-0004).";
+                alertBox.className = "alert alert-error";
+                alertBox.style.display = "block";
+                return;
+            }
+
             try {
                 const response = await fetch("/api/v1/employees/" + employeeId + "/salary/current", {
                     headers: { "Authorization": "Bearer " + token }
@@ -678,6 +695,19 @@
             const runId = "PR-" + month;
             const alertBox = document.getElementById("payslipAlert");
             alertBox.style.display = "none";
+
+            if (!employeeId) {
+                alertBox.innerText = "Please enter an Employee ID (e.g. EMP-0001, EMP-0004).";
+                alertBox.className = "alert alert-error";
+                alertBox.style.display = "block";
+                return;
+            }
+            if (!month) {
+                alertBox.innerText = "Please select a Payroll Cycle Month from the dropdown first.";
+                alertBox.className = "alert alert-error";
+                alertBox.style.display = "block";
+                return;
+            }
 
             try {
                 const response = await fetch("/api/v1/payslips/" + employeeId + "/" + runId + "?format=pdf", {
