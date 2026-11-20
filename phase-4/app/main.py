@@ -23,7 +23,9 @@ from app.routers.auth import auth_router
 from app.routers.tax import tax_router
 from app.routers.statutory_reports import statutory_reports_router
 from app.routers.reports import reports_router
+from app.routers.exports import exports_router
 from app.routers.ui import ui_router
+from app.core.openapi_examples import setup_custom_openapi
 
 configure_json_logging()
 
@@ -32,6 +34,8 @@ app = FastAPI(
     version="1.0.0-rc1",
     description="Enterprise Workforce, Compensation, General Ledger, Invoicing, Expense, and Payroll Run Automation API",
 )
+
+app.openapi = lambda: setup_custom_openapi(app)
 
 @app.middleware("http")
 async def json_logging_middleware(request: Request, call_next):
@@ -128,6 +132,7 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(tax_router)
 api_v1_router.include_router(statutory_reports_router)
 api_v1_router.include_router(reports_router)
+api_v1_router.include_router(exports_router)
 
 app.include_router(api_v1_router)
 app.include_router(ui_router)
