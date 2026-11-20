@@ -139,7 +139,7 @@ Authenticate as an Administrator to retrieve a Bearer access token:
 ```bash
 curl -X POST "http://localhost:8000/api/v1/auth/login" \
   -H "Content-Type: application/json" \
-  -d '{"email": "admin@test.com", "password": "AdminPassword@123"}'
+  -d '{"email": "admin@ledgerforge.io", "password": "AdminPassword@123"}'
 ```
 *Save the returned `access_token` into a variable `TOKEN`:*
 ```bash
@@ -197,13 +197,16 @@ curl -X POST "http://localhost:8000/api/v1/expenses/submit" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "vendor_id": "VEND-AWS-01",
-    "bill_number": "INV-2025-9901",
-    "bill_date": "2025-04-10",
-    "amount": 145000.00,
-    "category": "Cloud Infrastructure",
-    "cost_center_department_id": "D01",
-    "description": "AWS Cloud Production Hosting Services"
+    "vendor_id": "V-001",
+    "expense_date": "2025-04-01",
+    "due_date": "2025-04-15",
+    "bill_reference": "BILL-2025-04-AWS",
+    "category_account": 5101,
+    "amount_excl_gst": 125000.00,
+    "gst_rate_percent": 18.00,
+    "submitted_by": "EMP-0001",
+    "department_id": "D01",
+    "description": "Monthly AWS Cloud Production Hosting"
   }'
 ```
 
