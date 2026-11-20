@@ -6,351 +6,937 @@
     <title>LedgerForge Cloud Portal</title>
     <style>
         :root {
-            --primary: #0f172a;
-            --primary-dark: #020617;
-            --primary-light: #f1f5f9;
-            --accent: #334155;
-            --bg: #f8fafc;
-            --card-bg: #ffffff;
-            --text-dark: #0f172a;
+            --navy: #1e3a8a;
+            --navy-dark: #172e6e;
+            --navy-deep: #0f172a;
+            --navy-soft: #eff4ff;
+            --background: #f7f9fb;
+            --card: #ffffff;
+            --text: #0f172a;
             --text-muted: #64748b;
             --border: #e2e8f0;
-            --danger: #ef4444;
-            --success: #059669;
-            --progress-bg: #e2e8f0;
+            --emerald: #047857;
+            --emerald-soft: #ecfdf5;
+            --amber: #b45309;
+            --amber-soft: #fffbeb;
+            --red: #b91c1c;
+            --red-soft: #fef2f2;
+            --radius: 8px;
         }
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         }
         body {
-            background-color: var(--bg);
-            color: var(--text-dark);
+            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            font-size: 14px;
+            -webkit-font-smoothing: antialiased;
+        }
+        a { color: inherit; }
+        button { font: inherit; cursor: pointer; }
+        .amount { font-variant-numeric: tabular-nums; }
+
+        /* Login */
+        .login-page {
+            display: flex;
             min-height: 100vh;
+        }
+        .login-brand-panel {
+            width: 50%;
+            background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 55%, var(--navy-deep) 100%);
+            color: #ffffff;
+            padding: 56px 64px;
             display: flex;
             flex-direction: column;
+            justify-content: space-between;
         }
-        header {
-            background-color: var(--primary);
-            color: white;
-            padding: 1rem 1.5rem;
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: #2563eb;
+            display: grid;
+            place-items: center;
+            color: #ffffff;
+        }
+        .login-headline {
+            font-size: 36px;
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            max-width: 480px;
+            margin-bottom: 16px;
+        }
+        .login-tagline {
+            color: #cbd5e1;
+            font-size: 15px;
+            line-height: 1.6;
+            max-width: 480px;
+            margin-bottom: 36px;
+        }
+        .value-list {
+            list-style: none;
+            display: grid;
+            gap: 18px;
+        }
+        .value-list li {
+            display: flex;
+            gap: 14px;
+            align-items: flex-start;
+        }
+        .value-icon {
+            flex-shrink: 0;
+            width: 30px;
+            height: 30px;
+            border-radius: var(--radius);
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(147, 197, 253, 0.3);
+            color: #93c5fd;
+            display: grid;
+            place-items: center;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .value-list strong {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .value-list span {
+            font-size: 12px;
+            color: #cbd5e1;
+        }
+        .login-brand-footer {
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        header h1 {
-            font-size: 1.25rem;
-            font-weight: 700;
-            letter-spacing: 0.5px;
-        }
-        header .nav-links a {
+            border-top: 1px solid rgba(148, 163, 184, 0.25);
+            padding-top: 16px;
+            font-size: 12px;
             color: #94a3b8;
-            text-decoration: none;
-            margin-left: 1rem;
-            font-size: 0.9rem;
-            font-weight: 500;
         }
-        header .nav-links a:hover {
-            color: white;
-            text-decoration: underline;
+        .login-form-panel {
+            width: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 48px 32px;
         }
-        .container {
-            max-width: 960px;
-            margin: 1.5rem auto;
-            padding: 0 1rem;
+        .login-card {
             width: 100%;
-            flex: 1;
-        }
-        .card {
-            background: var(--card-bg);
-            border-radius: 12px;
-            padding: 1.5rem;
-            margin-bottom: 1.5rem;
-            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03);
+            max-width: 400px;
+            background: var(--card);
             border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 32px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
         }
-        .card h2 {
-            font-size: 1.2rem;
-            margin-bottom: 1rem;
-            color: var(--primary);
-            border-bottom: 2px solid var(--primary-light);
-            padding-bottom: 0.5rem;
+        .login-card h2 {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
         }
-        .form-group {
-            margin-bottom: 1rem;
+        .login-subtitle {
+            color: var(--text-muted);
+            margin: 4px 0 24px;
         }
+        .login-links {
+            margin-top: 20px;
+            display: flex;
+            gap: 12px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .login-links a { text-decoration: none; }
+        .login-links a:hover { color: var(--text); }
+
+        /* Forms */
+        .form-group { margin-bottom: 16px; }
         label {
             display: block;
-            margin-bottom: 0.4rem;
+            margin-bottom: 6px;
+            font-size: 12px;
             font-weight: 600;
-            font-size: 0.85rem;
-            color: var(--text-dark);
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #334155;
         }
         input, select {
             width: 100%;
-            padding: 0.75rem;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            font-size: 0.95rem;
-            background: #fafafa;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: var(--radius);
+            font: inherit;
+            color: var(--text);
+            background: #ffffff;
+        }
+        select {
+            appearance: none;
+            -webkit-appearance: none;
+            padding-right: 36px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            cursor: pointer;
         }
         input:focus, select:focus {
             outline: none;
-            border-color: var(--primary);
-            background: white;
-            box-shadow: 0 0 0 3px rgba(22, 80, 22, 0.15);
+            border-color: var(--navy);
+            box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.12);
+        }
+        .password-field { position: relative; }
+        .password-field input { padding-right: 64px; }
+        .password-toggle {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: 0;
+            background: none;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 6px;
         }
         .btn {
-            background-color: var(--primary);
-            color: white;
-            padding: 0.75rem 1.25rem;
-            border: none;
-            border-radius: 8px;
-            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: var(--radius);
+            border: 1px solid var(--navy);
+            background: var(--navy);
+            color: #ffffff;
             font-weight: 600;
-            cursor: pointer;
-            width: 100%;
             transition: background-color 0.15s ease;
         }
-        .btn:hover {
-            background-color: var(--primary-dark);
+        .btn:hover { background: var(--navy-dark); }
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
         }
+        .btn-full { width: 100%; }
         .btn-secondary {
-            background-color: var(--accent);
-            margin-top: 0.5rem;
+            background: #f1f5f9;
+            border-color: #f1f5f9;
+            color: var(--text);
         }
+        .btn-secondary:hover { background: #e2e8f0; }
         .btn-outline {
-            background: transparent;
-            color: var(--primary);
-            border: 1px solid var(--primary);
-            margin-top: 0.5rem;
+            background: #ffffff;
+            border-color: var(--border);
+            color: var(--text);
         }
-        .btn-outline:hover {
-            background: var(--primary-light);
-        }
-        .grid-2 {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1rem;
-        }
-        @media (max-width: 768px) {
-            .grid-2 {
-                grid-template-columns: 1fr;
-            }
-            .container {
-                margin: 1rem auto;
-            }
-        }
+        .btn-outline:hover { background: #f8fafc; }
+
+        /* Alerts and badges */
         .alert {
-            padding: 0.75rem 1rem;
-            border-radius: 8px;
-            margin-bottom: 1rem;
-            font-size: 0.9rem;
+            padding: 10px 14px;
+            border-radius: var(--radius);
+            margin-bottom: 16px;
+            font-size: 13px;
             display: none;
         }
         .alert-success {
-            background-color: #f0fdf4;
-            color: #166534;
-            border: 1px solid #bbf7d0;
+            background: var(--emerald-soft);
+            color: var(--emerald);
+            border: 1px solid #a7f3d0;
         }
         .alert-error {
-            background-color: #ffebee;
-            color: #c62828;
-            border: 1px solid #ffcdd2;
+            background: var(--red-soft);
+            color: var(--red);
+            border: 1px solid #fecaca;
         }
         .badge {
             display: inline-block;
-            padding: 0.25rem 0.5rem;
-            border-radius: 9999px;
-            font-size: 0.75rem;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 11px;
             font-weight: 600;
-            background: var(--primary-light);
-            color: var(--primary);
+            background: var(--navy-soft);
+            color: var(--navy);
         }
-        .payslip-summary {
-            background: #fdfdfd;
-            border: 1px dashed var(--border);
-            border-radius: 8px;
-            padding: 1rem;
-            margin-top: 1rem;
+
+        /* App shell */
+        .app-shell {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            min-height: 100vh;
+        }
+        .sidebar {
+            background: #ffffff;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+        .sidebar .brand {
+            color: var(--navy);
+            font-size: 19px;
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+        }
+        .sidebar-section-label {
+            padding: 20px 24px 8px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+        .sidebar-nav {
+            display: grid;
+            gap: 2px;
+            padding: 0 12px;
+        }
+        .sidebar-nav a {
+            display: block;
+            padding: 9px 12px;
+            border-radius: var(--radius);
+            text-decoration: none;
+            color: #334155;
+            font-weight: 500;
+        }
+        .sidebar-nav a:hover { background: #f1f5f9; }
+        .sidebar-nav a.active {
+            background: var(--navy-soft);
+            color: var(--navy);
+            font-weight: 600;
+        }
+        .sidebar-user {
+            margin: auto 12px 12px;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--navy);
+            color: #ffffff;
+            display: grid;
+            place-items: center;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        .sidebar-user-text {
+            min-width: 0;
+            flex: 1;
+        }
+        .sidebar-user-text strong {
+            display: block;
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .logout-button {
+            border: 0;
+            background: none;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .logout-button:hover { color: var(--red); }
+
+        .main {
+            padding: 24px 32px 0;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .page-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 24px;
+        }
+        .page-eyebrow {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+        .page-header h1 {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        .month-picker {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .month-picker label {
+            margin: 0;
+            white-space: nowrap;
+            text-transform: none;
+            letter-spacing: 0;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+        .month-picker select {
+            min-width: 180px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .view-column { max-width: 960px; }
+        #payslipView { max-width: 560px; }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .view-column .card + .card { margin-top: 24px; }
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .card-header h2 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+        .card-subtitle {
+            color: var(--text-muted);
+            font-size: 13px;
+            margin-top: 2px;
+        }
+
+        .stepper {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            padding: 20px 0;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+        .step {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .step-marker {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid #cbd5e1;
+            color: var(--text-muted);
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+        .step strong {
+            display: block;
+            font-size: 14px;
+        }
+        .step span {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .step.complete .step-marker {
+            background: var(--navy);
+            border-color: var(--navy);
+            color: #ffffff;
+        }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            background: #f1f5f9;
+            color: #475569;
+        }
+        .status-pill::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+        .status-pill.status-draft { background: var(--amber-soft); color: var(--amber); }
+        .status-pill.status-processed { background: var(--navy-soft); color: var(--navy); }
+        .status-pill.status-posted { background: var(--emerald-soft); color: var(--emerald); }
+        .status-pill.status-reversed { background: var(--red-soft); color: var(--red); }
+        .run-figures {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .run-figure {
+            background: #f8fafc;
+            border-radius: var(--radius);
+            padding: 12px 14px;
+        }
+        .run-figure span {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .run-figure strong {
+            display: block;
+            margin-top: 4px;
+            font-size: 18px;
+            font-variant-numeric: tabular-nums;
+        }
+        .run-meta {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+        }
+        .health-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+        .health-item span {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .health-item strong { font-size: 16px; }
+        .health-item .status-pill { width: fit-content; }
+        .api-docs-card { padding-bottom: 0; overflow: hidden; }
+        .api-docs-card .btn { text-decoration: none; }
+        .api-docs-frame {
+            display: block;
+            width: calc(100% + 48px);
+            margin: 0 -24px;
+            height: calc(100vh - 260px);
+            min-height: 520px;
+            border: 0;
+            border-top: 1px solid var(--border);
+        }
+        .login-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #cbd5e1;
+        }
+        .status-dot.healthy { background: #10b981; }
+        .status-dot.unhealthy { background: #ef4444; }
+        .action-row {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            align-items: center;
+        }
+        .action-hint {
+            margin-right: auto;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .progress-container {
+            margin-top: 16px;
             display: none;
         }
-        .stat-row {
+        .progress-header {
             display: flex;
             justify-content: space-between;
-            padding: 0.4rem 0;
-            border-bottom: 1px solid #edf2f7;
-            font-size: 0.9rem;
-        }
-        .stat-row.total {
-            font-weight: 700;
-            font-size: 1.05rem;
-            color: var(--primary);
-            border-bottom: none;
-            margin-top: 0.4rem;
-        }
-        .progress-container {
-            margin-top: 1rem;
-            display: none;
+            align-items: center;
+            font-size: 13px;
         }
         .progress-bar-outer {
             width: 100%;
-            height: 12px;
-            background-color: var(--progress-bg);
-            border-radius: 6px;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 999px;
             overflow: hidden;
-            margin-top: 0.4rem;
+            margin-top: 8px;
         }
         .progress-bar-inner {
             height: 100%;
             width: 0%;
-            background-color: var(--accent);
+            background: var(--navy);
             transition: width 0.3s ease;
         }
+
+        .payslip-button-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .payslip-summary {
+            margin-top: 20px;
+            display: none;
+        }
+        .payslip-employee {
+            background: #f8fafc;
+            border-radius: var(--radius);
+            padding: 12px 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .stat-row span:first-child { color: #475569; }
+        .stat-row.deduction span:last-child { color: var(--red); }
+        .stat-row.subtotal { font-weight: 600; border-bottom: 1px solid var(--border); }
+        .payslip-group summary {
+            cursor: pointer;
+            list-style: none;
+        }
+        .payslip-group summary::-webkit-details-marker { display: none; }
+        .payslip-group summary span:first-child {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .payslip-group summary span:first-child::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-right: 2px solid var(--text-muted);
+            border-bottom: 2px solid var(--text-muted);
+            transform: rotate(-45deg);
+            transition: transform 0.15s ease;
+        }
+        .payslip-group[open] summary span:first-child::before { transform: rotate(45deg); }
+        .payslip-group summary:hover { background: #f8fafc; }
+        .payslip-group-lines {
+            padding-left: 16px;
+            background: #fcfcfd;
+        }
+        .payslip-group-lines .stat-row { font-size: 13px; }
+        .stat-row.total {
+            margin-top: 12px;
+            padding: 14px;
+            border: 0;
+            border-radius: var(--radius);
+            background: var(--navy-soft);
+            font-weight: 700;
+        }
+        .stat-row.total span { color: var(--navy); }
+        .stat-row.total span:last-child { font-size: 18px; }
+
         footer {
-            text-align: center;
-            padding: 1rem;
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            background: white;
+            padding: 24px 0;
             border-top: 1px solid var(--border);
+            display: flex;
+            gap: 16px;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 40px;
+        }
+        footer a { text-decoration: none; }
+        footer a:hover { color: var(--text); }
+
+        dialog {
+            margin: auto;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            width: min(420px, 92vw);
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+        }
+        dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+        dialog h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+        dialog p {
+            color: var(--text-muted);
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 960px) {
+            .login-page { flex-direction: column; }
+            .login-brand-panel, .login-form-panel { width: 100%; }
+            .login-brand-panel { padding: 32px; gap: 32px; }
+            .app-shell { grid-template-columns: 1fr; }
+            .sidebar { position: static; height: auto; }
+            .sidebar-user { margin-top: 12px; }
+            .run-figures, .health-grid { grid-template-columns: 1fr 1fr; }
+            .page-header { flex-direction: column; align-items: flex-start; }
         }
     </style>
 </head>
 <body>
-    <header>
-        <h1>LedgerForge Cloud</h1>
-        <div class="nav-links">
-            <a href="/docs" target="_blank">API Docs</a>
-            <a href="/health" target="_blank">Health</a>
-            <a href="#" id="logoutBtn" style="display:none;" onclick="handleLogout()">Logout</a>
-        </div>
-    </header>
+    <div id="loginCard" class="login-page">
+        <aside class="login-brand-panel">
+            <div class="brand"><span class="brand-logo">&#8801;</span>LedgerForge</div>
+            <div>
+                <h1 class="login-headline">Payroll and accounting, in one ledger.</h1>
+                <p class="login-tagline">Run monthly payroll, post it to the general ledger, and pull statutory reports from one place.</p>
+                <ul class="value-list">
+                    <li><span class="value-icon">&#10003;</span><div><strong>Payroll posts straight to the general ledger</strong><span>One journal entry per approved run.</span></div></li>
+                    <li><span class="value-icon">%</span><div><strong>PF, ESI, PT and TDS computed every cycle</strong><span>Statutory deductions calculated with each run.</span></div></li>
+                    <li><span class="value-icon">&#8721;</span><div><strong>Trial balance, P&amp;L and balance sheet on demand</strong><span>Financial statements straight from the ledger.</span></div></li>
+                </ul>
+            </div>
+            <div class="login-brand-footer"><span>LedgerForge Core Engine</span><span>v1.0.0</span></div>
+        </aside>
 
-    <div class="container">
-        <div id="loginCard" class="card">
-            <h2>Sign In to LedgerForge</h2>
-            <div id="loginAlert" class="alert"></div>
-            <form id="loginForm" onsubmit="handleLogin(event)">
-                <div class="form-group">
-                    <label for="email">Work Email</label>
-                    <input type="email" id="email" placeholder="e.g. admin@ledgerforge.io" required>
-                </div>
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <input type="password" id="password" placeholder="Enter your secure password" required>
-                </div>
-                <button type="submit" class="btn" id="loginBtn">Authenticate & Enter Portal</button>
-                <div style="margin-top: 1rem; border-top: 1px dashed var(--border); padding-top: 0.8rem;">
-                    <button type="button" class="btn btn-outline" style="width: 100%; font-size: 0.85rem; margin-top: 0;" onclick="fillCredentials('admin@ledgerforge.io', 'AdminPassword@123')">Fill Admin Credentials</button>
-                </div>
-            </form>
-        </div>
+        <main class="login-form-panel">
+            <div class="login-card">
+                <h2>Welcome back</h2>
+                <p class="login-subtitle">Sign in to your LedgerForge workspace</p>
+                <div id="loginAlert" class="alert"></div>
+                <form id="loginForm" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label for="email">Work email</label>
+                        <input type="email" id="email" placeholder="name@company.com" autocomplete="username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <div class="password-field">
+                            <input type="password" id="password" autocomplete="current-password" required>
+                            <button type="button" class="password-toggle" id="passwordToggle" onclick="togglePasswordVisibility()" aria-label="Show password">Show</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-full" id="loginBtn">Sign in</button>
+                </form>
+            </div>
+            <div class="login-links">
+                <a href="/docs" target="_blank">API docs</a>
+                <span>&middot;</span>
+                <span class="login-status"><span class="status-dot" id="loginStatusDot"></span><span id="loginStatusText">Checking system status…</span></span>
+            </div>
+        </main>
+    </div>
 
-        <div id="dashboardSection" style="display:none;">
-            <div class="card">
-                <h2>Active Session Status</h2>
-                <div class="stat-row">
-                    <span>Logged In As:</span>
+    <div id="dashboardSection" class="app-shell" style="display:none;">
+        <aside class="sidebar">
+            <div class="brand"><span class="brand-logo">&#8801;</span>LedgerForge</div>
+            <div class="sidebar-section-label">Finance core</div>
+            <nav class="sidebar-nav">
+                <a href="#payroll" id="navPayroll" class="active" onclick="showDashboardView('payroll')">Payroll</a>
+                <a href="#payslips" id="navPayslips" onclick="showDashboardView('payslips')">Payslips</a>
+                <a href="#status" id="navSystemStatus" onclick="showDashboardView('status')">System status</a>
+                <a href="#docs" id="navApiDocs" onclick="showDashboardView('docs')">API docs</a>
+            </nav>
+            <div class="sidebar-user">
+                <span class="avatar">A</span>
+                <div class="sidebar-user-text">
                     <strong id="sessionUser">-</strong>
-                </div>
-                <div class="stat-row">
-                    <span>Access Role:</span>
                     <span class="badge" id="sessionRole">AUTHENTICATED</span>
                 </div>
-                <div class="stat-row">
-                    <span>Token Status:</span>
-                    <span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;">VALID ACTIVE</span>
+                <a href="#" id="logoutBtn" class="logout-button" style="display:none;" onclick="handleLogout()">Sign out</a>
+            </div>
+        </aside>
+
+        <div class="main">
+            <header class="page-header">
+                <div>
+                    <div class="page-eyebrow">Module</div>
+                    <h1 id="pageTitle">Payroll operations</h1>
+                </div>
+                <div class="month-picker" id="monthPicker">
+                    <label for="payrollMonth">Payroll month</label>
+                    <select id="payrollMonth" onchange="fetchPayrollRunStatus()">
+                        <option value="2025-04" selected>April 2025</option>
+                        <option value="2025-05">May 2025</option>
+                        <option value="2025-06">June 2025</option>
+                        <option value="2025-07">July 2025</option>
+                        <option value="2025-08">August 2025</option>
+                        <option value="2025-09">September 2025</option>
+                        <option value="2025-10">October 2025</option>
+                        <option value="2025-11">November 2025</option>
+                        <option value="2025-12">December 2025</option>
+                        <option value="2026-01">January 2026</option>
+                        <option value="2026-02">February 2026</option>
+                        <option value="2026-03">March 2026</option>
+                        <option value="2026-04">April 2026</option>
+                        <option value="2026-05">May 2026</option>
+                        <option value="2026-06">June 2026</option>
+                        <option value="2026-07">July 2026</option>
+                        <option value="2026-08">August 2026</option>
+                        <option value="2026-09">September 2026</option>
+                    </select>
+                </div>
+            </header>
+
+            <div class="view-column" id="payrollView">
+                <div>
+                    <section class="card" id="payrollCard">
+                        <div class="card-header">
+                            <div>
+                                <h2>Payroll run</h2>
+                                <p class="card-subtitle">Process the selected month, then approve and post it to the ledger.</p>
+                            </div>
+                            <span class="status-pill" id="runStatusBadge">Checking…</span>
+                        </div>
+                        <div id="payrollAlert" class="alert"></div>
+                        <div class="run-figures" id="runFigures" style="display:none;">
+                            <div class="run-figure"><span>Employees</span><strong id="runEmployeesPaid">-</strong></div>
+                            <div class="run-figure"><span>Gross pay</span><strong id="runTotalGross">-</strong></div>
+                            <div class="run-figure"><span>Deductions</span><strong id="runTotalDeductions">-</strong></div>
+                            <div class="run-figure"><span>Net pay</span><strong id="runTotalNet">-</strong></div>
+                        </div>
+                        <p class="run-meta" id="runMetaText" style="display:none;"></p>
+                        <div class="stepper">
+                            <div class="step" id="stepProcess">
+                                <span class="step-marker">1</span>
+                                <div><strong>Process payroll</strong><span>Draft and compute pay for all employees</span></div>
+                            </div>
+                            <div class="step" id="stepPost">
+                                <span class="step-marker">2</span>
+                                <div><strong>Approve &amp; post</strong><span>One journal entry to the general ledger</span></div>
+                            </div>
+                        </div>
+                        <div class="action-row">
+                            <span class="action-hint">Posting can only be undone with a reversal entry.</span>
+                            <button class="btn btn-secondary" id="processPayrollButton" onclick="executePayrollRun()">Process payroll</button>
+                            <button class="btn" id="approvePayrollButton" onclick="openApproveConfirmDialog()">Approve &amp; post to ledger</button>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Bulk 18-month run</h2>
+                                <p class="card-subtitle">Queue every month from April 2025 to September 2026 as a background job.</p>
+                            </div>
+                            <button class="btn btn-outline" onclick="triggerBulkPayrollJob()">Queue bulk run</button>
+                        </div>
+                        <div id="jobProgressContainer" class="progress-container">
+                            <div class="progress-header">
+                                <span id="jobProgressText">Job Progress: 0%</span>
+                                <span id="jobStatusBadge" class="badge">RUNNING</span>
+                            </div>
+                            <div class="progress-bar-outer">
+                                <div id="jobProgressBar" class="progress-bar-inner"></div>
+                            </div>
+                        </div>
+                    </section>
                 </div>
             </div>
 
-            <div class="grid-2">
-                <div class="card">
-                    <h2>Execute Payroll Story</h2>
-                    <div id="payrollAlert" class="alert"></div>
-                    
-                    <div class="form-group">
-                        <label for="payrollMonth">Payroll Cycle Month</label>
-                        <select id="payrollMonth">
-                            <option value="2025-04" selected>2025-04 (April 2025)</option>
-                            <option value="2025-05">2025-05 (May 2025)</option>
-                            <option value="2025-06">2025-06 (June 2025)</option>
-                            <option value="2025-07">2025-07 (July 2025)</option>
-                            <option value="2025-08">2025-08 (August 2025)</option>
-                            <option value="2025-09">2025-09 (September 2025)</option>
-                            <option value="2025-10">2025-10 (October 2025)</option>
-                            <option value="2025-11">2025-11 (November 2025)</option>
-                            <option value="2025-12">2025-12 (December 2025)</option>
-                            <option value="2026-01">2026-01 (January 2026)</option>
-                            <option value="2026-02">2026-02 (February 2026)</option>
-                            <option value="2026-03">2026-03 (March 2026)</option>
-                            <option value="2026-04">2026-04 (April 2026)</option>
-                            <option value="2026-05">2026-05 (May 2026)</option>
-                            <option value="2026-06">2026-06 (June 2026)</option>
-                            <option value="2026-07">2026-07 (July 2026)</option>
-                            <option value="2026-08">2026-08 (August 2026)</option>
-                            <option value="2026-09">2026-09 (September 2026)</option>
-                        </select>
-                    </div>
-
-                    <button class="btn" onclick="executePayrollRun()">1. Process Monthly Payroll</button>
-                    <button class="btn btn-secondary" onclick="approveAndPostPayroll()">2. Approve & Post to Ledger</button>
-
-                    <div style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1rem;">
-                        <label>Bulk 18-Month Async Queue</label>
-                        <button class="btn btn-outline" onclick="triggerBulkPayrollJob()">Queue 18-Month Bulk Payroll</button>
-                    </div>
-
-                    <div id="jobProgressContainer" class="progress-container">
-                        <div class="stat-row">
-                            <span id="jobProgressText">Job Progress: 0%</span>
-                            <span id="jobStatusBadge" class="badge">RUNNING</span>
-                        </div>
-                        <div class="progress-bar-outer">
-                            <div id="jobProgressBar" class="progress-bar-inner"></div>
+            <div class="view-column" id="payslipView" style="display:none;">
+                <section class="card" id="payslipCard">
+                    <div class="card-header">
+                        <div>
+                            <h2>Payslip lookup</h2>
+                            <p class="card-subtitle">Itemized payslip and PDF for the selected month.</p>
                         </div>
                     </div>
-                </div>
-
-                <div class="card">
-                    <h2>Live Employee Payslip Lookup</h2>
                     <div id="payslipAlert" class="alert"></div>
                     <div class="form-group">
                         <label for="empId">Employee ID</label>
                         <input type="text" id="empId" placeholder="e.g. EMP-0002" value="EMP-0002" required>
                     </div>
-                    <button class="btn" onclick="lookupSalaryStructure()">Inspect Current Compensation</button>
-                    <button class="btn btn-outline" onclick="downloadPayslipPdf()">Download Official PDF Payslip</button>
+                    <div class="payslip-button-row">
+                        <button class="btn" onclick="lookupMonthlyPayslip()">View payslip</button>
+                        <button class="btn btn-outline" onclick="downloadPayslipPdf()">Download PDF</button>
+                    </div>
 
                     <div id="payslipSummary" class="payslip-summary">
-                        <div class="stat-row">
-                            <span>Employee Name:</span>
-                            <strong id="resEmpName">-</strong>
-                        </div>
-                        <div class="stat-row">
-                            <span>Gross Pay:</span>
-                            <span id="resGross">₹0.00</span>
-                        </div>
-                        <div class="stat-row">
-                            <span>Total Deductions:</span>
-                            <span id="resDeductions">₹0.00</span>
-                        </div>
+                        <div class="payslip-employee" id="resEmpName">-</div>
+                        <details class="payslip-group">
+                            <summary class="stat-row subtotal">
+                                <span>Gross pay</span>
+                                <span class="amount" id="resGross">₹0.00</span>
+                            </summary>
+                            <div class="payslip-group-lines" id="resEarningLines"></div>
+                        </details>
+                        <details class="payslip-group">
+                            <summary class="stat-row subtotal deduction">
+                                <span>Total deductions</span>
+                                <span class="amount" id="resDeductions">₹0.00</span>
+                            </summary>
+                            <div class="payslip-group-lines" id="resDeductionLines"></div>
+                        </details>
                         <div class="stat-row total">
-                            <span>Net Payable:</span>
-                            <span id="resNet">₹0.00</span>
+                            <span>Net payable</span>
+                            <span class="amount" id="resNet">₹0.00</span>
                         </div>
                     </div>
-                </div>
+                </section>
             </div>
+
+            <section class="card" id="systemStatus" style="display:none;">
+                <div class="card-header">
+                    <div>
+                        <h2>System status</h2>
+                        <p class="card-subtitle" id="healthCheckedAt">Not checked yet</p>
+                    </div>
+                    <button class="btn btn-outline" onclick="fetchSystemHealth()">Refresh</button>
+                </div>
+                <div class="health-grid">
+                    <div class="health-item"><span>API</span><strong><span class="status-pill" id="healthApiStatus">-</span></strong></div>
+                    <div class="health-item"><span>Database</span><strong><span class="status-pill" id="healthDatabaseStatus">-</span></strong></div>
+                    <div class="health-item"><span>Version</span><strong id="healthVersion">-</strong></div>
+                </div>
+            </section>
+
+            <section class="card api-docs-card" id="apiDocsView" style="display:none;">
+                <div class="card-header">
+                    <div>
+                        <h2>API reference</h2>
+                        <p class="card-subtitle">Every LedgerForge endpoint. Use Authorize with your bearer token to try secured calls.</p>
+                    </div>
+                    <a class="btn btn-outline" href="/docs" target="_blank">Open in new tab</a>
+                </div>
+                <iframe id="apiDocsFrame" class="api-docs-frame" title="LedgerForge API reference"></iframe>
+            </section>
+
+            <footer>
+                <span id="footerVersion">LedgerForge</span>
+                <a href="#docs" onclick="showDashboardView('docs')">API docs</a>
+                <a href="#status" onclick="showDashboardView('status')">System status</a>
+            </footer>
         </div>
     </div>
 
-    <footer>
-        LedgerForge Production Release 1.0.0 &bull; Cloud Enterprise Workforce & Financial Engine
-    </footer>
+    <dialog id="approveConfirmDialog">
+        <h3>Post payroll to the ledger?</h3>
+        <p id="approveConfirmText">This creates one journal entry. It can only be undone with a reversal.</p>
+        <div class="action-row">
+            <button class="btn btn-outline" onclick="closeApproveConfirmDialog()">Cancel</button>
+            <button class="btn" onclick="confirmApproveAndPost()">Approve &amp; post</button>
+        </div>
+    </dialog>
 
     <script>
         const AUTH_STORAGE_KEY = "ledgerforge_access_token";
@@ -371,13 +957,6 @@
             } catch (error) {
                 return null;
             }
-        }
-
-        function fillCredentials(userEmail, userPassword) {
-            document.getElementById("email").value = userEmail;
-            document.getElementById("password").value = userPassword;
-            const alertBox = document.getElementById("loginAlert");
-            if (alertBox) alertBox.style.display = "none";
         }
 
         function getActiveUserIdentifier() {
@@ -407,10 +986,12 @@
 
             if (token) {
                 document.getElementById("loginCard").style.display = "none";
-                document.getElementById("dashboardSection").style.display = "block";
+                document.getElementById("dashboardSection").style.display = "";
                 document.getElementById("logoutBtn").style.display = "inline";
+                showDashboardView(window.location.hash.replace("#", ""));
+                fetchPayrollRunStatus();
             } else {
-                document.getElementById("loginCard").style.display = "block";
+                document.getElementById("loginCard").style.display = "";
                 document.getElementById("dashboardSection").style.display = "none";
                 document.getElementById("logoutBtn").style.display = "none";
             }
@@ -423,6 +1004,15 @@
             alertBox.innerText = "Your login session expired. Please sign in again.";
             alertBox.className = "alert alert-error";
             alertBox.style.display = "block";
+        }
+
+        function togglePasswordVisibility() {
+            const passwordInput = document.getElementById("password");
+            const passwordToggleButton = document.getElementById("passwordToggle");
+            const isPasswordHidden = passwordInput.type === "password";
+            passwordInput.type = isPasswordHidden ? "text" : "password";
+            passwordToggleButton.innerText = isPasswordHidden ? "Hide" : "Show";
+            passwordToggleButton.setAttribute("aria-label", isPasswordHidden ? "Hide password" : "Show password");
         }
 
         async function handleLogin(event) {
@@ -460,6 +1050,226 @@
             checkAuth();
         }
 
+        function formatRupee(amountValue) {
+            return "₹" + parseFloat(amountValue || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function formatDateTime(isoDateTimeText) {
+            if (!isoDateTimeText) {
+                return "";
+            }
+            return new Date(isoDateTimeText).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        }
+
+        function setPayrollStepState(isProcessStepComplete, isPostStepComplete) {
+            document.getElementById("stepProcess").classList.toggle("complete", isProcessStepComplete);
+            document.getElementById("stepPost").classList.toggle("complete", isPostStepComplete);
+        }
+
+        function setPayrollButtonState(isProcessAllowed, isApproveAllowed) {
+            document.getElementById("processPayrollButton").disabled = !isProcessAllowed;
+            document.getElementById("approvePayrollButton").disabled = !isApproveAllowed;
+        }
+
+        function setRunStatusBadge(badgeLabel, badgeClassName) {
+            const runStatusBadge = document.getElementById("runStatusBadge");
+            runStatusBadge.innerText = badgeLabel;
+            runStatusBadge.className = "status-pill " + badgeClassName;
+        }
+
+        function renderRunFigures(payrollRun) {
+            const runFigures = document.getElementById("runFigures");
+            if (!payrollRun) {
+                runFigures.style.display = "none";
+                return;
+            }
+            document.getElementById("runEmployeesPaid").innerText = payrollRun.employees_paid;
+            document.getElementById("runTotalGross").innerText = formatRupee(payrollRun.total_gross);
+            document.getElementById("runTotalDeductions").innerText = formatRupee(payrollRun.total_deductions);
+            document.getElementById("runTotalNet").innerText = formatRupee(payrollRun.total_net);
+            runFigures.style.display = "grid";
+        }
+
+        function renderRunMeta(runMetaText) {
+            const runMetaElement = document.getElementById("runMetaText");
+            runMetaElement.innerText = runMetaText;
+            runMetaElement.style.display = runMetaText ? "block" : "none";
+        }
+
+        function renderPayrollRunStatus(runStatus, payrollRun) {
+            switch (runStatus) {
+                case "NOT_STARTED":
+                    setRunStatusBadge("Not started", "");
+                    setPayrollStepState(false, false);
+                    setPayrollButtonState(true, false);
+                    renderRunFigures(null);
+                    renderRunMeta("");
+                    return;
+                case "DRAFT":
+                    setRunStatusBadge("Draft", "status-draft");
+                    setPayrollStepState(false, false);
+                    setPayrollButtonState(true, false);
+                    renderRunFigures(null);
+                    renderRunMeta("Draft created. Process payroll to compute pay.");
+                    return;
+                case "PROCESSED":
+                    setRunStatusBadge("Processed", "status-processed");
+                    setPayrollStepState(true, false);
+                    setPayrollButtonState(true, true);
+                    renderRunFigures(payrollRun);
+                    renderRunMeta("Ready to approve. Processed by " + (payrollRun.run_by || "-") + ".");
+                    return;
+                case "APPROVED":
+                case "PAID":
+                    setRunStatusBadge("Posted", "status-posted");
+                    setPayrollStepState(true, true);
+                    setPayrollButtonState(false, false);
+                    renderRunFigures(payrollRun);
+                    renderRunMeta("Posted to ledger as " + (payrollRun.journal_entry_id || "-") + " · approved by " + (payrollRun.approved_by || "-") + " on " + formatDateTime(payrollRun.approved_at) + ". This month is locked.");
+                    return;
+                case "REVERSED":
+                    setRunStatusBadge("Reversed", "status-reversed");
+                    setPayrollStepState(false, false);
+                    setPayrollButtonState(true, false);
+                    renderRunFigures(payrollRun);
+                    renderRunMeta("The ledger entry was reversed. Process payroll again to redo this month.");
+                    return;
+                case "FORBIDDEN":
+                    setRunStatusBadge("Admin / HR only", "");
+                    setPayrollStepState(false, false);
+                    setPayrollButtonState(false, false);
+                    renderRunFigures(null);
+                    renderRunMeta("Your role cannot view or run payroll.");
+                    return;
+                default:
+                    setRunStatusBadge("Status unavailable", "");
+                    setPayrollStepState(false, false);
+                    setPayrollButtonState(true, false);
+                    renderRunFigures(null);
+                    renderRunMeta("Could not load the status for this month (" + runStatus + ").");
+                    return;
+            }
+        }
+
+        async function fetchPayrollRunStatus() {
+            const token = localStorage.getItem(AUTH_STORAGE_KEY);
+            const month = document.getElementById("payrollMonth").value;
+            document.getElementById("payrollAlert").style.display = "none";
+            setRunStatusBadge("Checking…", "");
+
+            try {
+                const response = await fetch("/api/v1/payroll-runs/" + month, {
+                    headers: { "Authorization": "Bearer " + token }
+                });
+                if (response.status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (response.status === 403) {
+                    renderPayrollRunStatus("FORBIDDEN", null);
+                    return;
+                }
+                if (response.status === 404) {
+                    renderPayrollRunStatus("NOT_STARTED", null);
+                    return;
+                }
+                if (!response.ok) {
+                    renderPayrollRunStatus("HTTP " + response.status, null);
+                    return;
+                }
+                const payrollRun = await response.json();
+                renderPayrollRunStatus(payrollRun.status, payrollRun);
+            } catch (error) {
+                renderPayrollRunStatus(error.message, null);
+            }
+        }
+
+        function renderHealthPill(elementId, isHealthy, pillLabel) {
+            const pillElement = document.getElementById(elementId);
+            pillElement.innerText = pillLabel;
+            pillElement.className = "status-pill " + (isHealthy ? "status-posted" : "status-reversed");
+        }
+
+        function renderSystemHealth(isApiReachable, healthData) {
+            const isApiHealthy = isApiReachable && healthData.status === "ok";
+            const isDatabaseConnected = isApiReachable && healthData.database === "connected";
+            renderHealthPill("healthApiStatus", isApiHealthy, isApiHealthy ? "Operational" : "Unavailable");
+            renderHealthPill("healthDatabaseStatus", isDatabaseConnected, isDatabaseConnected ? "Connected" : "Disconnected");
+            document.getElementById("healthVersion").innerText = (healthData && healthData.version) || "-";
+            document.getElementById("healthCheckedAt").innerText = "Last checked " + formatDateTime(new Date().toISOString());
+            document.getElementById("footerVersion").innerText = "LedgerForge " + ((healthData && healthData.version) || "");
+
+            const loginStatusDot = document.getElementById("loginStatusDot");
+            loginStatusDot.className = "status-dot " + (isApiHealthy ? "healthy" : "unhealthy");
+            document.getElementById("loginStatusText").innerText = isApiHealthy ? "All systems operational" : "System unavailable";
+        }
+
+        async function fetchSystemHealth() {
+            try {
+                const response = await fetch("/health");
+                const healthData = await response.json();
+                renderSystemHealth(true, healthData);
+            } catch (error) {
+                renderSystemHealth(false, null);
+            }
+        }
+
+        function loadApiDocsFrame() {
+            const apiDocsFrame = document.getElementById("apiDocsFrame");
+            if (!apiDocsFrame.getAttribute("src")) {
+                apiDocsFrame.setAttribute("src", "/docs");
+            }
+        }
+
+        function setActiveView(activeViewElementId, activeNavElementId, pageTitleText, isMonthPickerVisible) {
+            for (const viewElementId of ["payrollView", "payslipView", "systemStatus", "apiDocsView"]) {
+                document.getElementById(viewElementId).style.display = viewElementId === activeViewElementId ? "block" : "none";
+            }
+            for (const navElementId of ["navPayroll", "navPayslips", "navSystemStatus", "navApiDocs"]) {
+                document.getElementById(navElementId).classList.toggle("active", navElementId === activeNavElementId);
+            }
+            document.getElementById("pageTitle").innerText = pageTitleText;
+            document.getElementById("monthPicker").style.visibility = isMonthPickerVisible ? "visible" : "hidden";
+        }
+
+        function showDashboardView(viewName) {
+            switch (viewName) {
+                case "payslips":
+                    setActiveView("payslipView", "navPayslips", "Payslips", true);
+                    return;
+                case "status":
+                    setActiveView("systemStatus", "navSystemStatus", "System status", false);
+                    fetchSystemHealth();
+                    return;
+                case "docs":
+                    setActiveView("apiDocsView", "navApiDocs", "API docs", false);
+                    loadApiDocsFrame();
+                    return;
+                default:
+                    setActiveView("payrollView", "navPayroll", "Payroll operations", true);
+                    return;
+            }
+        }
+
+        function getSelectedMonthLabel() {
+            const payrollMonthSelect = document.getElementById("payrollMonth");
+            return payrollMonthSelect.options[payrollMonthSelect.selectedIndex].text;
+        }
+
+        function openApproveConfirmDialog() {
+            document.getElementById("approveConfirmText").innerText = "Approve " + getSelectedMonthLabel() + " payroll and post one journal entry to the general ledger. It can only be undone with a reversal.";
+            document.getElementById("approveConfirmDialog").showModal();
+        }
+
+        function closeApproveConfirmDialog() {
+            document.getElementById("approveConfirmDialog").close();
+        }
+
+        function confirmApproveAndPost() {
+            closeApproveConfirmDialog();
+            approveAndPostPayroll();
+        }
+
         async function executePayrollRun() {
             const token = localStorage.getItem(AUTH_STORAGE_KEY);
             const month = document.getElementById("payrollMonth").value;
@@ -488,6 +1298,7 @@
                     const totalGross = parseFloat(processData.total_gross || processData.total_gross_pay || 0);
                     alertBox.innerText = "Payroll processed successfully for " + month + ". Total Gross: ₹" + totalGross.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     alertBox.className = "alert alert-success";
+                    await fetchPayrollRunStatus();
                 } else {
                     alertBox.innerText = processData.detail || "Payroll processing encountered an issue.";
                     alertBox.className = "alert alert-error";
@@ -527,6 +1338,7 @@
                 if (response.ok) {
                     alertBox.innerText = "Approved and posted to general ledger. Status: " + data.status + (data.journal_entry_id ? " (" + data.journal_entry_id + ")" : "");
                     alertBox.className = "alert alert-success";
+                    await fetchPayrollRunStatus();
                 } else {
                     alertBox.innerText = data.detail || "Approval request could not be completed.";
                     alertBox.className = "alert alert-error";
@@ -628,9 +1440,37 @@
             }, 1000);
         }
 
-        async function lookupSalaryStructure() {
+        const PAYSLIP_EARNING_LINE_ARRAY = [
+            { fieldName: "basic", label: "Basic salary" },
+            { fieldName: "hra", label: "House rent allowance" },
+            { fieldName: "conveyance", label: "Conveyance allowance" },
+            { fieldName: "medical", label: "Medical allowance" },
+            { fieldName: "special_allowance", label: "Special allowance" },
+            { fieldName: "overtime_pay", label: "Overtime pay" },
+            { fieldName: "variable_pay", label: "Bonus / variable pay" }
+        ];
+
+        const PAYSLIP_DEDUCTION_LINE_ARRAY = [
+            { fieldName: "pf_employee", label: "Provident fund (PF)" },
+            { fieldName: "esi_employee", label: "Employee state insurance (ESI)" },
+            { fieldName: "professional_tax", label: "Professional tax (PT)" },
+            { fieldName: "tds", label: "Income tax (TDS)" },
+            { fieldName: "other_deductions", label: "Other deductions" }
+        ];
+
+        function buildPayslipLineRowsHtml(lineDefinitionArray, rawAmountByFieldName, rowClassName) {
+            return lineDefinitionArray
+                .filter(function(lineDefinition) { return parseFloat(rawAmountByFieldName[lineDefinition.fieldName] || 0) !== 0; })
+                .map(function(lineDefinition) {
+                    return '<div class="stat-row ' + rowClassName + '"><span>' + lineDefinition.label + '</span><span class="amount">' + formatRupee(rawAmountByFieldName[lineDefinition.fieldName]) + '</span></div>';
+                })
+                .join("");
+        }
+
+        async function lookupMonthlyPayslip() {
             const token = localStorage.getItem(AUTH_STORAGE_KEY);
             const employeeId = document.getElementById("empId").value.trim();
+            const runId = "PR-" + document.getElementById("payrollMonth").value;
             const alertBox = document.getElementById("payslipAlert");
             const summaryBox = document.getElementById("payslipSummary");
 
@@ -638,29 +1478,26 @@
             summaryBox.style.display = "none";
 
             try {
-                const response = await fetch("/api/v1/employees/" + employeeId + "/salary/current", {
+                const response = await fetch("/api/v1/payslips/" + employeeId + "/" + runId + "?format=json", {
                     headers: { "Authorization": "Bearer " + token }
                 });
                 if (response.status === 401) {
                     handleUnauthorized();
                     return;
                 }
-                const data = await response.json();
+                const payslipData = await response.json();
                 if (response.ok) {
-                    const gross = parseFloat(data.monthly_earnings || data.gross_pay || 0);
-                    const deductions = parseFloat(data.monthly_deductions || data.total_deductions || 0);
-                    const net = parseFloat(data.monthly_net_take_home || data.net_pay || 0);
-                    let nameDisplay = data.employee_name ? (data.employee_name + " (" + data.employee_id + ")") : data.employee_id;
-                    if (data.employment_status && data.employment_status !== "Active") {
-                        nameDisplay += " [" + data.employment_status.toUpperCase() + (data.exit_date ? " - " + data.exit_date : "") + "]";
-                    }
-                    document.getElementById("resEmpName").innerText = nameDisplay;
-                    document.getElementById("resGross").innerText = "₹" + gross.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    document.getElementById("resDeductions").innerText = "₹" + deductions.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    document.getElementById("resNet").innerText = "₹" + net.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    const rawEarningByFieldName = payslipData.earnings.raw;
+                    const rawDeductionByFieldName = payslipData.deductions.raw;
+                    document.getElementById("resEmpName").innerText = payslipData.employee.name + " (" + payslipData.employee.employee_id + ") · " + getSelectedMonthLabel();
+                    document.getElementById("resEarningLines").innerHTML = buildPayslipLineRowsHtml(PAYSLIP_EARNING_LINE_ARRAY, rawEarningByFieldName, "");
+                    document.getElementById("resDeductionLines").innerHTML = buildPayslipLineRowsHtml(PAYSLIP_DEDUCTION_LINE_ARRAY, rawDeductionByFieldName, "deduction");
+                    document.getElementById("resGross").innerText = formatRupee(rawEarningByFieldName.gross_pay);
+                    document.getElementById("resDeductions").innerText = formatRupee(rawDeductionByFieldName.total_deductions);
+                    document.getElementById("resNet").innerText = formatRupee(payslipData.net_pay);
                     summaryBox.style.display = "block";
                 } else {
-                    alertBox.innerText = data.detail || "Salary lookup failed.";
+                    alertBox.innerText = payslipData.detail || ("No payslip for " + employeeId + " in " + getSelectedMonthLabel() + ". Process that month's payroll first.");
                     alertBox.className = "alert alert-error";
                     alertBox.style.display = "block";
                 }
@@ -710,7 +1547,10 @@
             }
         }
 
-        window.onload = checkAuth;
+        window.onload = function() {
+            checkAuth();
+            fetchSystemHealth();
+        };
     </script>
 </body>
 </html>

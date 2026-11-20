@@ -8,10 +8,11 @@ def test_root_serves_html_portal():
     assert response.status_code == 200
     assert "text/html" in response.headers.get("content-type", "")
     assert "LedgerForge Cloud Portal" in response.text
-    assert "Sign In to LedgerForge" in response.text
+    assert "Welcome back" in response.text
+    assert "AdminPassword" not in response.text
 
 def test_ui_alias_serves_html_portal():
     response = client.get("/ui")
     assert response.status_code == 200
     assert "text/html" in response.headers.get("content-type", "")
-    assert "Execute Payroll Story" in response.text
+    assert "Payroll operations" in response.text
