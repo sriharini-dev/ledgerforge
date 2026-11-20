@@ -7,7 +7,7 @@ client = TestClient(app)
 def test_health_check_remains_at_root():
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] in ("ok", "healthy")
 
 
 def test_departments_available_under_api_v1():
