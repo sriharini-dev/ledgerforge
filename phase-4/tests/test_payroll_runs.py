@@ -16,7 +16,7 @@ from app.services.payroll_run_service import (
 )
 from app.services.ledger_service import DoubleEntryLedgerService
 
-CANONICAL_DIR = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+CANONICAL_DIR = Path(__file__).resolve().parent.parent / "data" / "csv"
 
 
 @pytest.fixture(autouse=True)

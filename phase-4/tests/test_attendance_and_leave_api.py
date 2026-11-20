@@ -34,7 +34,7 @@ def cleanup_api_leave_artifacts():
 
 def test_api_get_monthly_attendance_summary():
     """GET /employees/EMP-0002/attendance/summary?month=2025-04"""
-    response = client.get("/employees/EMP-0002/attendance/summary?month=2025-04")
+    response = client.get("/api/v1/employees/EMP-0002/attendance/summary?month=2025-04")
     assert response.status_code == 200
     data = response.json()
 
@@ -47,7 +47,7 @@ def test_api_get_monthly_attendance_summary():
 
 def test_api_get_leave_balance():
     """GET /employees/EMP-0002/leave-balance?financial_year=FY2026-27"""
-    response = client.get("/employees/EMP-0002/leave-balance?financial_year=FY2026-27")
+    response = client.get("/api/v1/employees/EMP-0002/leave-balance?financial_year=FY2026-27")
     assert response.status_code == 200
     data = response.json()
 
@@ -68,7 +68,7 @@ def test_api_apply_and_approve_leave():
         "end_date": "2026-05-06",
         "reason": "Family function",
     }
-    apply_resp = client.post("/leaves/apply", json=apply_payload)
+    apply_resp = client.post("/api/v1/leaves/apply", json=apply_payload)
     assert apply_resp.status_code == 201
     apply_data = apply_resp.json()
     req_id = apply_data["leave_request_id"]
@@ -77,7 +77,7 @@ def test_api_apply_and_approve_leave():
 
     # 2. Approve
     approve_payload = {"approver_id": "EMP-0001"}
-    approve_resp = client.post(f"/leaves/{req_id}/approve", json=approve_payload)
+    approve_resp = client.post(f"/api/v1/leaves/{req_id}/approve", json=approve_payload)
     assert approve_resp.status_code == 200
     approve_data = approve_resp.json()
     assert approve_data["status"] == "Approved"

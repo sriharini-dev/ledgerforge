@@ -5,9 +5,22 @@ import openpyxl
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.core.security import create_access_token
+from app.core.security import create_access_token, hash_password
+from app.database import DatabaseSessionFactory
+from app.models.user import User
 
 client = TestClient(app)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def ensure_export_test_users_exist():
+    # Tokens below are signed for these user ids; auth rejects ids that are not in the users table with 401.
+    with DatabaseSessionFactory() as session:
+        for user_id, email, role in [("admin_test", "admin@test.com", "ADMIN"), ("hr_rc", "hr_rc@test.com", "HR"), ("emp_rc", "emp_rc@test.com", "EMPLOYEE")]:
+            if not session.query(User).filter(User.user_id == user_id).first():
+                session.add(User(user_id=user_id, email=email, hashed_password=hash_password("password123"), role=role, is_active=True))
+        session.commit()
+    yield
 
 
 def get_token(role: str = "ADMIN", email: str = "admin@test.com", user_id: str = "admin_test"):

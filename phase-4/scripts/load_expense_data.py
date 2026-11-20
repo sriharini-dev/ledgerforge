@@ -21,7 +21,7 @@ from app.database import DatabaseSessionFactory
 from app.models.vendor import Vendor
 from app.models.expense import Expense
 
-CANONICAL_DATA_DIRECTORY = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+CANONICAL_DATA_DIRECTORY = PROJECT_ROOT_DIRECTORY / "data" / "csv"
 
 
 def parse_date_safe(date_string: Any) -> Optional[datetime.date]:

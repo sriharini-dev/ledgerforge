@@ -7,7 +7,8 @@ client = TestClient(app)
 def test_health_check_passes_in_smoke_test():
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] == "ok"
+    assert response.json()["database"] == "connected"
 
 def test_departments_check_passes_in_smoke_test():
     response = client.get("/api/v1/departments")

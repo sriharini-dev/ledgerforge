@@ -29,7 +29,7 @@ def test_stranger_is_refused_with_403():
     Must return HTTP 403 Forbidden with refusal message!
     """
     response = client.get(
-        "/payslips/EMP-0002/PR-2026-03",
+        "/api/v1/payslips/EMP-0002/PR-2026-03",
         headers={
             "X-User-Id": "EMP-0099",       # Stranger!
             "X-User-Role": "employee"      # Standard employee role
@@ -45,7 +45,7 @@ def test_missing_auth_header_returns_401():
     """
     Unauthenticated caller without X-User-Id header must receive HTTP 401 Unauthorized.
     """
-    response = client.get("/payslips/EMP-0002/PR-2026-03")
+    response = client.get("/api/v1/payslips/EMP-0002/PR-2026-03")
     assert response.status_code == 401
     assert "Authentication required" in response.json()["detail"]
 
@@ -56,7 +56,7 @@ def test_owner_can_fetch_own_payslip_json():
     matching the exact calculation engine figures.
     """
     response = client.get(
-        "/payslips/EMP-0002/PR-2025-04?format=json",
+        "/api/v1/payslips/EMP-0002/PR-2025-04?format=json",
         headers={
             "X-User-Id": "EMP-0002",
             "X-User-Role": "employee"
@@ -76,7 +76,7 @@ def test_owner_can_download_own_payslip_pdf():
     with content-type application/pdf and non-empty binary payload.
     """
     response = client.get(
-        "/payslips/EMP-0002/PR-2026-03?format=pdf",
+        "/api/v1/payslips/EMP-0002/PR-2026-03?format=pdf",
         headers={
             "X-User-Id": "EMP-0002",
             "X-User-Role": "employee"
@@ -95,7 +95,7 @@ def test_hr_admin_can_fetch_any_payslip():
     HR / Admin user 'HR-USER-01' with role 'hr' or 'admin' can access any employee's payslip.
     """
     response = client.get(
-        "/payslips/EMP-0002/PR-2026-03?format=json",
+        "/api/v1/payslips/EMP-0002/PR-2026-03?format=json",
         headers={
             "X-User-Id": "HR-USER-01",
             "X-User-Role": "hr"
@@ -110,7 +110,7 @@ def test_non_existent_payroll_record_returns_404():
     Authorized user requesting an invalid run_id or employee_id receives HTTP 404.
     """
     response = client.get(
-        "/payslips/EMP-0002/PR-INVALID-99",
+        "/api/v1/payslips/EMP-0002/PR-INVALID-99",
         headers={
             "X-User-Id": "EMP-0002",
             "X-User-Role": "employee"

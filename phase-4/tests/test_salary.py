@@ -136,7 +136,7 @@ class TestSalaryAPIEndpoints:
     """Tests the RESTful API router endpoints for salary management."""
 
     def test_get_current_salary_success(self, client):
-        response = client.get("/employees/EMP-0001/salary/current?as_of_date=2015-06-01")
+        response = client.get("/api/v1/employees/EMP-0001/salary/current?as_of_date=2015-06-01")
         assert response.status_code == 200
         payload = response.json()
         assert payload["employee_id"] == "EMP-0001"
@@ -144,11 +144,11 @@ class TestSalaryAPIEndpoints:
         assert len(payload["components"]) > 0
 
     def test_get_current_salary_nonexistent_employee(self, client):
-        response = client.get("/employees/EMP-9999/salary/current")
+        response = client.get("/api/v1/employees/EMP-9999/salary/current")
         assert response.status_code == 404
 
     def test_get_salary_history(self, client):
-        response = client.get("/employees/EMP-0002/salary/history")
+        response = client.get("/api/v1/employees/EMP-0002/salary/history")
         assert response.status_code == 200
         history = response.json()
         assert len(history) >= 2

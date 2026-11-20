@@ -19,7 +19,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.services.currency_formatter import format_indian_currency
 
-CSV_PATH = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv\payroll_items.csv")
+CSV_PATH = PROJECT_ROOT / "data" / "csv" / "payroll_items.csv"
 
 def inspect_employee(employee_id: str, run_id: str = "PR-2025-04"):
     if not CSV_PATH.exists():

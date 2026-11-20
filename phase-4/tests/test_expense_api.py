@@ -32,7 +32,7 @@ def clean_test_expenses():
 def test_api_submit_and_approve_and_pay_happy_path():
     test_id = "EXP-API-001"
 
-    submit_res = client.post("/expenses/submit", json={
+    submit_res = client.post("/api/v1/expenses/submit", json={
         "expense_id": test_id,
         "vendor_id": "V-001",
         "expense_date": "2025-04-01",
@@ -48,13 +48,13 @@ def test_api_submit_and_approve_and_pay_happy_path():
     assert submit_res.status_code == 201
     assert submit_res.json()["status"] == "SUBMITTED"
 
-    approve_res = client.post(f"/expenses/{test_id}/approve", json={
+    approve_res = client.post(f"/api/v1/expenses/{test_id}/approve", json={
         "approver_employee_id": "EMP-0121"
     })
     assert approve_res.status_code == 200
     assert approve_res.json()["status"] == "APPROVED"
 
-    pay_res = client.post(f"/expenses/{test_id}/pay", json={
+    pay_res = client.post(f"/api/v1/expenses/{test_id}/pay", json={
         "payment_date": "2025-04-10",
         "payment_mode": "NEFT"
     })
@@ -65,7 +65,7 @@ def test_api_submit_and_approve_and_pay_happy_path():
 def test_api_error_flow_1_unapproved_payment_returns_400():
     test_id = "EXP-API-ERR-01"
 
-    client.post("/expenses/submit", json={
+    client.post("/api/v1/expenses/submit", json={
         "expense_id": test_id,
         "vendor_id": "V-001",
         "expense_date": "2025-04-01",
@@ -78,7 +78,7 @@ def test_api_error_flow_1_unapproved_payment_returns_400():
         "department_id": "D09"
     })
 
-    pay_res = client.post(f"/expenses/{test_id}/pay", json={
+    pay_res = client.post(f"/api/v1/expenses/{test_id}/pay", json={
         "payment_date": "2025-04-05",
         "payment_mode": "NEFT"
     })
@@ -90,7 +90,7 @@ def test_api_error_flow_1_unapproved_payment_returns_400():
 def test_api_error_flow_2_self_approval_returns_403_forbidden():
     test_id = "EXP-API-ERR-02"
 
-    client.post("/expenses/submit", json={
+    client.post("/api/v1/expenses/submit", json={
         "expense_id": test_id,
         "vendor_id": "V-001",
         "expense_date": "2025-04-01",
@@ -103,7 +103,7 @@ def test_api_error_flow_2_self_approval_returns_403_forbidden():
         "department_id": "D09"
     })
 
-    approve_res = client.post(f"/expenses/{test_id}/approve", json={
+    approve_res = client.post(f"/api/v1/expenses/{test_id}/approve", json={
         "approver_employee_id": "EMP-0148"
     })
 
@@ -114,7 +114,7 @@ def test_api_error_flow_2_self_approval_returns_403_forbidden():
 def test_api_error_flow_3_non_manager_approval_returns_403_forbidden():
     test_id = "EXP-API-ERR-03"
 
-    client.post("/expenses/submit", json={
+    client.post("/api/v1/expenses/submit", json={
         "expense_id": test_id,
         "vendor_id": "V-001",
         "expense_date": "2025-04-01",
@@ -127,7 +127,7 @@ def test_api_error_flow_3_non_manager_approval_returns_403_forbidden():
         "department_id": "D09"
     })
 
-    approve_res = client.post(f"/expenses/{test_id}/approve", json={
+    approve_res = client.post(f"/api/v1/expenses/{test_id}/approve", json={
         "approver_employee_id": "EMP-0016"
     })
 
@@ -136,7 +136,7 @@ def test_api_error_flow_3_non_manager_approval_returns_403_forbidden():
 
 
 def test_api_error_flow_4_duplicate_bill_returns_409_conflict():
-    dup_res = client.post("/expenses/check-duplicate", json={
+    dup_res = client.post("/api/v1/expenses/check-duplicate", json={
         "vendor_id": "V-002",
         "bill_reference": "BILL-2504-9791",
         "total_amount": 83367.00,
