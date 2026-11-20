@@ -17,6 +17,7 @@
             --border: #c8e6c9;
             --danger: #c62828;
             --success: #2e7d32;
+            --progress-bg: #dcedc8;
         }
         * {
             box-sizing: border-box;
@@ -57,7 +58,7 @@
             text-decoration: underline;
         }
         .container {
-            max-width: 900px;
+            max-width: 960px;
             margin: 1.5rem auto;
             padding: 0 1rem;
             width: 100%;
@@ -135,7 +136,7 @@
             grid-template-columns: 1fr 1fr;
             gap: 1rem;
         }
-        @media (max-width: 600px) {
+        @media (max-width: 768px) {
             .grid-2 {
                 grid-template-columns: 1fr;
             }
@@ -191,6 +192,24 @@
             border-bottom: none;
             margin-top: 0.4rem;
         }
+        .progress-container {
+            margin-top: 1rem;
+            display: none;
+        }
+        .progress-bar-outer {
+            width: 100%;
+            height: 12px;
+            background-color: var(--progress-bg);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 0.4rem;
+        }
+        .progress-bar-inner {
+            height: 100%;
+            width: 0%;
+            background-color: var(--accent);
+            transition: width 0.3s ease;
+        }
         footer {
             text-align: center;
             padding: 1rem;
@@ -218,11 +237,11 @@
             <form id="loginForm" onsubmit="handleLogin(event)">
                 <div class="form-group">
                     <label for="email">Work Email</label>
-                    <input type="email" id="email" value="admin@ledgerforge.io" required>
+                    <input type="email" id="email" placeholder="e.g. admin@ledgerforge.io" required>
                 </div>
                 <div class="form-group">
                     <label for="password">Password</label>
-                    <input type="password" id="password" value="AdminPassword@123" required>
+                    <input type="password" id="password" placeholder="Enter your secure password" required>
                 </div>
                 <button type="submit" class="btn" id="loginBtn">Authenticate & Enter Portal</button>
             </form>
@@ -233,11 +252,11 @@
                 <h2>Active Session Status</h2>
                 <div class="stat-row">
                     <span>Logged In As:</span>
-                    <strong id="sessionUser">admin@ledgerforge.io</strong>
+                    <strong id="sessionUser">-</strong>
                 </div>
                 <div class="stat-row">
                     <span>Access Role:</span>
-                    <span class="badge" id="sessionRole">ADMIN</span>
+                    <span class="badge" id="sessionRole">AUTHENTICATED</span>
                 </div>
                 <div class="stat-row">
                     <span>Token Status:</span>
@@ -249,6 +268,7 @@
                 <div class="card">
                     <h2>Execute Payroll Story</h2>
                     <div id="payrollAlert" class="alert"></div>
+                    
                     <div class="form-group">
                         <label for="payrollMonth">Payroll Cycle Month</label>
                         <select id="payrollMonth">
@@ -272,16 +292,32 @@
                             <option value="2026-09">2026-09 (September 2026)</option>
                         </select>
                     </div>
+
                     <button class="btn" onclick="executePayrollRun()">1. Process Monthly Payroll</button>
                     <button class="btn btn-secondary" onclick="approveAndPostPayroll()">2. Approve & Post to Ledger</button>
+
+                    <div style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1rem;">
+                        <label>Bulk 18-Month Async Queue</label>
+                        <button class="btn btn-outline" onclick="triggerBulkPayrollJob()">Queue 18-Month Bulk Payroll</button>
+                    </div>
+
+                    <div id="jobProgressContainer" class="progress-container">
+                        <div class="stat-row">
+                            <span id="jobProgressText">Job Progress: 0%</span>
+                            <span id="jobStatusBadge" class="badge">RUNNING</span>
+                        </div>
+                        <div class="progress-bar-outer">
+                            <div id="jobProgressBar" class="progress-bar-inner"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="card">
                     <h2>Live Employee Payslip Lookup</h2>
                     <div id="payslipAlert" class="alert"></div>
                     <div class="form-group">
-                        <label for="empId">Employee ID (e.g. EMP-0002 for Active)</label>
-                        <input type="text" id="empId" value="EMP-0002" required>
+                        <label for="empId">Employee ID</label>
+                        <input type="text" id="empId" placeholder="e.g. EMP-0002" value="EMP-0002" required>
                     </div>
                     <button class="btn" onclick="lookupSalaryStructure()">Inspect Current Compensation</button>
                     <button class="btn btn-outline" onclick="downloadPayslipPdf()">Download Official PDF Payslip</button>
@@ -316,25 +352,49 @@
     <script>
         const AUTH_STORAGE_KEY = "ledgerforge_access_token";
 
+        function decodeJwtPayload(token) {
+            try {
+                const base64Url = token.split(".")[1];
+                const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+                const jsonPayload = decodeURIComponent(
+                    atob(base64)
+                        .split("")
+                        .map(function(char) {
+                            return "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2);
+                        })
+                        .join("")
+                );
+                return JSON.parse(jsonPayload);
+            } catch (error) {
+                return null;
+            }
+        }
+
+        function getActiveUserIdentifier() {
+            const token = localStorage.getItem(AUTH_STORAGE_KEY);
+            if (!token) {
+                return "SYSTEM_USER";
+            }
+            const payload = decodeJwtPayload(token);
+            if (payload && (payload.sub || payload.email)) {
+                return payload.sub || payload.email;
+            }
+            return "SYSTEM_USER";
+        }
+
         function checkAuth() {
             let token = localStorage.getItem(AUTH_STORAGE_KEY);
             if (token) {
-                try {
-                    const base64Url = token.split('.')[1];
-                    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-                    const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
-                        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-                    }).join(''));
-                    const payload = JSON.parse(jsonPayload);
-                    if (payload.exp && payload.exp * 1000 <= Date.now()) {
-                        localStorage.removeItem(AUTH_STORAGE_KEY);
-                        token = null;
-                    }
-                } catch (e) {
+                const payload = decodeJwtPayload(token);
+                if (payload && payload.exp && payload.exp * 1000 <= Date.now()) {
                     localStorage.removeItem(AUTH_STORAGE_KEY);
                     token = null;
+                } else if (payload) {
+                    document.getElementById("sessionUser").innerText = payload.email || payload.sub || "Authenticated User";
+                    document.getElementById("sessionRole").innerText = payload.role || "USER";
                 }
             }
+
             if (token) {
                 document.getElementById("loginCard").style.display = "none";
                 document.getElementById("dashboardSection").style.display = "block";
@@ -355,31 +415,31 @@
             alertBox.style.display = "block";
         }
 
-        async function handleLogin(e) {
-            e.preventDefault();
-            const email = document.getElementById("email").value;
+        async function handleLogin(event) {
+            event.preventDefault();
+            const email = document.getElementById("email").value.trim();
             const password = document.getElementById("password").value;
             const alertBox = document.getElementById("loginAlert");
 
             alertBox.style.display = "none";
             try {
-                const res = await fetch("/api/v1/auth/login", {
+                const response = await fetch("/api/v1/auth/login", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ email, password })
+                    body: JSON.stringify({ email: email, password: password })
                 });
-                const data = await res.json();
-                if (res.ok && data.access_token) {
+                const data = await response.json();
+                if (response.ok && data.access_token) {
                     localStorage.setItem(AUTH_STORAGE_KEY, data.access_token);
                     document.getElementById("sessionUser").innerText = email;
                     checkAuth();
                 } else {
-                    alertBox.innerText = data.detail || "Authentication failed";
+                    alertBox.innerText = data.detail || "Authentication failed. Check credentials.";
                     alertBox.className = "alert alert-error";
                     alertBox.style.display = "block";
                 }
-            } catch (err) {
-                alertBox.innerText = "Network error: " + err.message;
+            } catch (error) {
+                alertBox.innerText = "Network error: " + error.message;
                 alertBox.className = "alert alert-error";
                 alertBox.style.display = "block";
             }
@@ -397,34 +457,34 @@
 
             alertBox.style.display = "none";
             try {
-                const draftRes = await fetch("/api/v1/payroll-runs/" + month + "/draft", {
+                const draftResponse = await fetch("/api/v1/payroll-runs/" + month + "/draft", {
                     method: "POST",
                     headers: { "Authorization": "Bearer " + token }
                 });
-                if (draftRes.status === 401) {
+                if (draftResponse.status === 401) {
                     handleUnauthorized();
                     return;
                 }
-                const procRes = await fetch("/api/v1/payroll-runs/" + month + "/process", {
+                const processResponse = await fetch("/api/v1/payroll-runs/" + month + "/process", {
                     method: "POST",
                     headers: { "Authorization": "Bearer " + token }
                 });
-                if (procRes.status === 401) {
+                if (processResponse.status === 401) {
                     handleUnauthorized();
                     return;
                 }
-                const procData = await procRes.json();
-                if (procRes.ok) {
-                    const grossVal = parseFloat(procData.total_gross || procData.total_gross_pay || 0);
-                    alertBox.innerText = "Payroll processed successfully for " + month + ". Total Gross: ₹" + grossVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                const processData = await processResponse.json();
+                if (processResponse.ok) {
+                    const totalGross = parseFloat(processData.total_gross || processData.total_gross_pay || 0);
+                    alertBox.innerText = "Payroll processed successfully for " + month + ". Total Gross: ₹" + totalGross.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     alertBox.className = "alert alert-success";
                 } else {
-                    alertBox.innerText = procData.detail || "Processing notice";
+                    alertBox.innerText = processData.detail || "Payroll processing encountered an issue.";
                     alertBox.className = "alert alert-error";
                 }
                 alertBox.style.display = "block";
-            } catch (err) {
-                alertBox.innerText = err.message;
+            } catch (error) {
+                alertBox.innerText = error.message;
                 alertBox.className = "alert alert-error";
                 alertBox.style.display = "block";
             }
@@ -434,40 +494,133 @@
             const token = localStorage.getItem(AUTH_STORAGE_KEY);
             const month = document.getElementById("payrollMonth").value;
             const alertBox = document.getElementById("payrollAlert");
+            const authenticatedUser = getActiveUserIdentifier();
 
             alertBox.style.display = "none";
             try {
-                const res = await fetch("/api/v1/payroll-runs/" + month + "/approve-and-post", {
+                const response = await fetch("/api/v1/payroll-runs/" + month + "/approve-and-post", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
                         "Authorization": "Bearer " + token
                     },
-                    body: JSON.stringify({ approver_id: "ADMIN-01", idempotency_key: "run-" + month })
+                    body: JSON.stringify({
+                        approver_id: authenticatedUser,
+                        idempotency_key: "run-" + month + "-" + authenticatedUser
+                    })
                 });
-                if (res.status === 401) {
+                if (response.status === 401) {
                     handleUnauthorized();
                     return;
                 }
-                const data = await res.json();
-                if (res.ok) {
+                const data = await response.json();
+                if (response.ok) {
                     alertBox.innerText = "Approved and posted to general ledger. Status: " + data.status + (data.journal_entry_id ? " (" + data.journal_entry_id + ")" : "");
                     alertBox.className = "alert alert-success";
                 } else {
-                    alertBox.innerText = data.detail || "Approval note";
+                    alertBox.innerText = data.detail || "Approval request could not be completed.";
                     alertBox.className = "alert alert-error";
                 }
                 alertBox.style.display = "block";
-            } catch (err) {
-                alertBox.innerText = err.message;
+            } catch (error) {
+                alertBox.innerText = error.message;
                 alertBox.className = "alert alert-error";
                 alertBox.style.display = "block";
             }
         }
 
+        async function triggerBulkPayrollJob() {
+            const token = localStorage.getItem(AUTH_STORAGE_KEY);
+            const alertBox = document.getElementById("payrollAlert");
+            const progressContainer = document.getElementById("jobProgressContainer");
+            const progressBar = document.getElementById("jobProgressBar");
+            const progressText = document.getElementById("jobProgressText");
+            const statusBadge = document.getElementById("jobStatusBadge");
+
+            alertBox.style.display = "none";
+            progressContainer.style.display = "block";
+            progressBar.style.width = "5%";
+            progressText.innerText = "Queueing 18-month bulk payroll job...";
+            statusBadge.innerText = "QUEUEING";
+
+            try {
+                const response = await fetch("/api/v1/payroll-runs/bulk-18-months/async", {
+                    method: "POST",
+                    headers: { "Authorization": "Bearer " + token }
+                });
+                if (response.status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                const data = await response.json();
+                if (!response.ok) {
+                    progressContainer.style.display = "none";
+                    alertBox.innerText = data.detail || "Bulk job request failed.";
+                    alertBox.className = "alert alert-error";
+                    alertBox.style.display = "block";
+                    return;
+                }
+
+                const jobId = data.job_id;
+                statusBadge.innerText = "ACCEPTED";
+                pollJobProgress(jobId);
+            } catch (error) {
+                progressContainer.style.display = "none";
+                alertBox.innerText = error.message;
+                alertBox.className = "alert alert-error";
+                alertBox.style.display = "block";
+            }
+        }
+
+        async function pollJobProgress(jobId) {
+            const token = localStorage.getItem(AUTH_STORAGE_KEY);
+            const alertBox = document.getElementById("payrollAlert");
+            const progressBar = document.getElementById("jobProgressBar");
+            const progressText = document.getElementById("jobProgressText");
+            const statusBadge = document.getElementById("jobStatusBadge");
+
+            const pollInterval = setInterval(async function() {
+                try {
+                    const response = await fetch("/api/v1/payroll-runs/jobs/" + jobId + "/progress", {
+                        headers: { "Authorization": "Bearer " + token }
+                    });
+                    if (response.status === 401) {
+                        clearInterval(pollInterval);
+                        handleUnauthorized();
+                        return;
+                    }
+                    const data = await response.json();
+                    if (!response.ok) {
+                        clearInterval(pollInterval);
+                        return;
+                    }
+
+                    const progressPct = data.progress_percentage || 0;
+                    progressBar.style.width = progressPct + "%";
+                    progressText.innerText = "Job Progress: " + progressPct + "% (" + (data.status || "RUNNING") + ")";
+                    statusBadge.innerText = data.status || "RUNNING";
+
+                    if (data.status === "COMPLETED") {
+                        clearInterval(pollInterval);
+                        progressBar.style.width = "100%";
+                        alertBox.innerText = "18-Month bulk payroll run completed successfully!";
+                        alertBox.className = "alert alert-success";
+                        alertBox.style.display = "block";
+                    } else if (data.status === "FAILED") {
+                        clearInterval(pollInterval);
+                        alertBox.innerText = "Bulk job failed: " + (data.error || "Unknown error");
+                        alertBox.className = "alert alert-error";
+                        alertBox.style.display = "block";
+                    }
+                } catch (error) {
+                    clearInterval(pollInterval);
+                }
+            }, 1000);
+        }
+
         async function lookupSalaryStructure() {
             const token = localStorage.getItem(AUTH_STORAGE_KEY);
-            const empId = document.getElementById("empId").value;
+            const employeeId = document.getElementById("empId").value.trim();
             const alertBox = document.getElementById("payslipAlert");
             const summaryBox = document.getElementById("payslipSummary");
 
@@ -475,15 +628,15 @@
             summaryBox.style.display = "none";
 
             try {
-                const res = await fetch("/api/v1/employees/" + empId + "/salary/current", {
+                const response = await fetch("/api/v1/employees/" + employeeId + "/salary/current", {
                     headers: { "Authorization": "Bearer " + token }
                 });
-                if (res.status === 401) {
+                if (response.status === 401) {
                     handleUnauthorized();
                     return;
                 }
-                const data = await res.json();
-                if (res.ok) {
+                const data = await response.json();
+                if (response.ok) {
                     const gross = parseFloat(data.monthly_earnings || data.gross_pay || 0);
                     const deductions = parseFloat(data.monthly_deductions || data.total_deductions || 0);
                     const net = parseFloat(data.monthly_net_take_home || data.net_pay || 0);
@@ -492,17 +645,17 @@
                         nameDisplay += " [" + data.employment_status.toUpperCase() + (data.exit_date ? " - " + data.exit_date : "") + "]";
                     }
                     document.getElementById("resEmpName").innerText = nameDisplay;
-                    document.getElementById("resGross").innerText = "₹" + gross.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    document.getElementById("resDeductions").innerText = "₹" + deductions.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    document.getElementById("resNet").innerText = "₹" + net.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    document.getElementById("resGross").innerText = "₹" + gross.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    document.getElementById("resDeductions").innerText = "₹" + deductions.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    document.getElementById("resNet").innerText = "₹" + net.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     summaryBox.style.display = "block";
                 } else {
-                    alertBox.innerText = data.detail || "Lookup failed";
+                    alertBox.innerText = data.detail || "Salary lookup failed.";
                     alertBox.className = "alert alert-error";
                     alertBox.style.display = "block";
                 }
-            } catch (err) {
-                alertBox.innerText = err.message;
+            } catch (error) {
+                alertBox.innerText = error.message;
                 alertBox.className = "alert alert-error";
                 alertBox.style.display = "block";
             }
@@ -510,38 +663,38 @@
 
         async function downloadPayslipPdf() {
             const token = localStorage.getItem(AUTH_STORAGE_KEY);
-            const empId = document.getElementById("empId").value.trim();
+            const employeeId = document.getElementById("empId").value.trim();
             const month = document.getElementById("payrollMonth").value;
             const runId = "PR-" + month;
             const alertBox = document.getElementById("payslipAlert");
             alertBox.style.display = "none";
 
             try {
-                const res = await fetch("/api/v1/payslips/" + empId + "/" + runId + "?format=pdf", {
+                const response = await fetch("/api/v1/payslips/" + employeeId + "/" + runId + "?format=pdf", {
                     headers: { "Authorization": "Bearer " + token }
                 });
-                if (res.status === 401) {
+                if (response.status === 401) {
                     handleUnauthorized();
                     return;
                 }
-                if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    alertBox.innerText = data.detail || ("Download failed with status " + res.status);
+                if (!response.ok) {
+                    const errorData = await response.json().catch(function() { return {}; });
+                    alertBox.innerText = errorData.detail || ("Download failed with status " + response.status);
                     alertBox.className = "alert alert-error";
                     alertBox.style.display = "block";
                     return;
                 }
-                const blob = await res.blob();
+                const blob = await response.blob();
                 const blobUrl = window.URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = blobUrl;
-                a.download = "payslip_" + empId + "_" + runId + ".pdf";
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
+                const downloadAnchor = document.createElement("a");
+                downloadAnchor.href = blobUrl;
+                downloadAnchor.download = "payslip_" + employeeId + "_" + runId + ".pdf";
+                document.body.appendChild(downloadAnchor);
+                downloadAnchor.click();
+                downloadAnchor.remove();
                 window.URL.revokeObjectURL(blobUrl);
-            } catch (err) {
-                alertBox.innerText = err.message;
+            } catch (error) {
+                alertBox.innerText = error.message;
                 alertBox.className = "alert alert-error";
                 alertBox.style.display = "block";
             }
