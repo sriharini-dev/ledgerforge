@@ -106,7 +106,7 @@ class PayslipService:
 
         return {
             "company": {
-                "name": "Zenith Nova Technologies Pvt Ltd",
+                "name": "LedgerForge Technologies Pvt Ltd",
                 "tagline": "Enterprise Workforce & Engineering Systems",
                 "address": "Prestige Tech Park, Outer Ring Road, Bengaluru, Karnataka 560103",
                 "corporate_id": "CIN: U72200KA2020PTC134567",
@@ -201,13 +201,13 @@ class PayslipService:
 
         sample_styles = getSampleStyleSheet()
 
-        color_charcoal_dark = colors.HexColor("#0F172A")
-        color_slate_header = colors.HexColor("#334155")
-        color_slate_muted = colors.HexColor("#64748B")
-        color_hairline_border = colors.HexColor("#E2E8F0")
-        color_border_mid = colors.HexColor("#CBD5E1")
-        color_card_bg = colors.HexColor("#F8FAFC")
-        color_table_header = colors.HexColor("#F1F5F9")
+        color_charcoal_dark = colors.HexColor("#173B01")
+        color_slate_header = colors.HexColor("#165016")
+        color_slate_muted = colors.HexColor("#556B2F")
+        color_hairline_border = colors.HexColor("#C8E6C9")
+        color_border_mid = colors.HexColor("#A5D6A7")
+        color_card_bg = colors.HexColor("#F7FFED")
+        color_table_header = colors.HexColor("#E8F5E9")
         color_white = colors.HexColor("#FFFFFF")
 
         style_company_name = ParagraphStyle(
@@ -307,7 +307,7 @@ class PayslipService:
             parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
             fontSize=7,
-            textColor=colors.HexColor("#94A3B8"),
+            textColor=colors.HexColor("#C8E6C9"),
             leading=9
         )
         style_net_note = ParagraphStyle(
@@ -315,7 +315,7 @@ class PayslipService:
             parent=sample_styles["Normal"],
             fontName="Helvetica",
             fontSize=6.5,
-            textColor=colors.HexColor("#CBD5E1"),
+            textColor=colors.HexColor("#DCEDC8"),
             leading=8.5
         )
         style_net_amount = ParagraphStyle(
@@ -449,7 +449,7 @@ class PayslipService:
         ]
         net_pay_table = Table(net_pay_table_data, colWidths=[180, 180])
         net_pay_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), color_charcoal_dark),
+            ('BACKGROUND', (0, 0), (-1, -1), color_slate_header),
             ('TOPPADDING', (0, 0), (-1, -1), 6),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
             ('LEFTPADDING', (0, 0), (-1, -1), 12),
@@ -558,7 +558,7 @@ class PayslipService:
         footer_data = [
             [
                 Paragraph(
-                    "<b>Confidential Document:</b> System-generated payslip issued by Zenith Nova Technologies Pvt Ltd.<br/>"
+                    "<b>Confidential Document:</b> System-generated payslip issued by LedgerForge Technologies Pvt Ltd.<br/>"
                     "No physical signature required. Discrepancies must be notified to payroll within 7 working days.",
                     style_footer_left
                 ),
