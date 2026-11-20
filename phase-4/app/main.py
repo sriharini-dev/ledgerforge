@@ -23,6 +23,7 @@ from app.routers.auth import auth_router
 from app.routers.tax import tax_router
 from app.routers.statutory_reports import statutory_reports_router
 from app.routers.reports import reports_router
+from app.routers.exports import exports_router
 from app.routers.ui import ui_router
 
 configure_json_logging()
@@ -128,6 +129,7 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(tax_router)
 api_v1_router.include_router(statutory_reports_router)
 api_v1_router.include_router(reports_router)
+api_v1_router.include_router(exports_router)
 
 app.include_router(api_v1_router)
 app.include_router(ui_router)
