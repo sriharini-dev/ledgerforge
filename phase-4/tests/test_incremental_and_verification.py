@@ -36,7 +36,14 @@ def test_exported_payroll_rows_equal_official_rows_and_totals(admin_headers):
     2. Official payroll_calculated.csv has 7,340 rows.
     3. Total gross and net pay match precisely.
     """
-    official_df = pd.read_csv("payroll_calculated.csv")
+    import os
+    csv_candidates = [
+        "payroll_calculated.csv",
+        os.path.join(os.path.dirname(__file__), "..", "..", "payroll_calculated.csv"),
+        os.path.join(os.path.dirname(__file__), "..", "payroll_calculated.csv"),
+    ]
+    csv_path = next((p for p in csv_candidates if os.path.exists(p)), "payroll_calculated.csv")
+    official_df = pd.read_csv(csv_path)
     official_row_count = len(official_df)
     assert official_row_count == 7340, f"Expected 7,340 official rows, got {official_row_count}"
 

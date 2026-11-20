@@ -3,9 +3,13 @@ import io
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Dict, Generator, List, Optional
-import openpyxl
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
+try:
+    import openpyxl
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+except ImportError:
+    openpyxl = None
+    Alignment = Border = Font = PatternFill = Side = get_column_letter = None
 from sqlalchemy import select, and_, or_
 from sqlalchemy.orm import Session
 
@@ -419,6 +423,8 @@ class ExportService:
         fieldnames: List[str],
         sheet_title: str = "Export",
     ) -> io.BytesIO:
+        if openpyxl is None:
+            raise RuntimeError("openpyxl is required for Excel export. Please install openpyxl.")
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = sheet_title[:30]
@@ -479,6 +485,8 @@ class ExportService:
     def build_multi_sheet_excel_workbook(
         sheets_dict: Dict[str, Dict[str, Any]],
     ) -> io.BytesIO:
+        if openpyxl is None:
+            raise RuntimeError("openpyxl is required for Excel export. Please install openpyxl.")
         wb = openpyxl.Workbook()
         # remove default sheet
         default_sheet = wb.active
