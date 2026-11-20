@@ -139,7 +139,7 @@ def health_check(response: Response):
             session.execute(text("SELECT 1")).scalar()
         return {
             "status": "ok",
-            "health": "healthy",
+            "health": "ok",
             "database": "connected",
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "version": "1.0.0-rc1",
