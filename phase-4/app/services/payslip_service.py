@@ -107,7 +107,7 @@ class PayslipService:
         return {
             "company": {
                 "name": "LedgerForge Technologies Pvt Ltd",
-                "tagline": "Enterprise Workforce & Engineering Systems",
+                "tagline": "",
                 "address": "Prestige Tech Park, Outer Ring Road, Bengaluru, Karnataka 560103",
                 "corporate_id": "CIN: U72200KA2020PTC134567",
                 "pan": "AAACZ1234K",
@@ -370,7 +370,6 @@ class PayslipService:
             [
                 Paragraph(
                     f"<b>{company['name'].upper()}</b><br/>"
-                    f"<font color='#475569'><b>{company['tagline']}</b></font><br/>"
                     f"{company['address']}<br/>"
                     f"{company['corporate_id']} • PAN: {company.get('pan', 'N/A')} • TAN: {company.get('tan', 'N/A')}",
                     style_company_subtitle
