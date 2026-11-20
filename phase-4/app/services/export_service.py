@@ -475,6 +475,65 @@ class ExportService:
         stream.seek(0)
         return stream
 
+    @staticmethod
+    def build_multi_sheet_excel_workbook(
+        sheets_dict: Dict[str, Dict[str, Any]],
+    ) -> io.BytesIO:
+        wb = openpyxl.Workbook()
+        # remove default sheet
+        default_sheet = wb.active
+        wb.remove(default_sheet)
+
+        header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+        header_fill = PatternFill(start_color="1B3C1D", end_color="1B3C1D", fill_type="solid")
+        thin_border_side = Side(border_style="thin", color="CCCCCC")
+        cell_border = Border(left=thin_border_side, right=thin_border_side, top=thin_border_side, bottom=thin_border_side)
+        align_left = Alignment(horizontal="left", vertical="center")
+        align_right = Alignment(horizontal="right", vertical="center")
+
+        for sheet_title, info in sheets_dict.items():
+            ws = wb.create_sheet(title=sheet_title[:30])
+            fieldnames = info.get("fieldnames", [])
+            data = info.get("data", [])
+
+            ws.append(fieldnames)
+            for col_idx in range(1, len(fieldnames) + 1):
+                cell = ws.cell(row=1, column=col_idx)
+                cell.font = header_font
+                cell.fill = header_fill
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+                cell.border = cell_border
+            ws.row_dimensions[1].height = 24
+
+            row_idx = 2
+            for item in data:
+                row_values = [item.get(f, "") for f in fieldnames]
+                ws.append(row_values)
+                for col_idx, val in enumerate(row_values, start=1):
+                    cell = ws.cell(row=row_idx, column=col_idx)
+                    cell.border = cell_border
+                    if isinstance(val, (int, float)):
+                        cell.alignment = align_right
+                        if isinstance(val, float):
+                            cell.number_format = "#,##0.00"
+                    else:
+                        cell.alignment = align_left
+                row_idx += 1
+
+            for col in ws.columns:
+                max_len = 0
+                col_letter = get_column_letter(col[0].column)
+                for cell in col:
+                    val_str = str(cell.value or "")
+                    if len(val_str) > max_len:
+                        max_len = len(val_str)
+                ws.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 45)
+
+        stream = io.BytesIO()
+        wb.save(stream)
+        stream.seek(0)
+        return stream
+
 
 def pd_not_null(val: Any) -> bool:
     if val is None:
