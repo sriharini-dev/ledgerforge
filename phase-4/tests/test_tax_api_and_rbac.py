@@ -11,7 +11,7 @@ from app.models.tax_slabs import TaxSlab
 client = TestClient(app)
 
 def get_token(email: str, password: str) -> str:
-    res = client.post("/auth/login", json={"email": email, "password": password})
+    res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert res.status_code == 200, f"Login failed for {email}: {res.text}"
     return res.json()["access_token"]
 
@@ -31,17 +31,17 @@ def employee_headers():
     return {"Authorization": f"Bearer {token}"}
 
 def test_list_tax_slabs_accessible_to_hr_and_admin(admin_headers, hr_headers):
-    res_admin = client.get("/tax/slabs", headers=admin_headers)
+    res_admin = client.get("/api/v1/tax/slabs", headers=admin_headers)
     assert res_admin.status_code == 200
     slabs = res_admin.json()
     assert len(slabs) >= 6
 
-    res_hr = client.get("/tax/slabs", headers=hr_headers)
+    res_hr = client.get("/api/v1/tax/slabs", headers=hr_headers)
     assert res_hr.status_code == 200
 
 def test_employee_cannot_update_tax_slab_returns_403(employee_headers):
     res = client.put(
-        "/tax/slabs/2",
+        "/api/v1/tax/slabs/2",
         json={"rate": 0.08},
         headers=employee_headers,
     )
@@ -50,7 +50,7 @@ def test_employee_cannot_update_tax_slab_returns_403(employee_headers):
 
 def test_hr_cannot_update_tax_slab_returns_403(hr_headers):
     res = client.put(
-        "/tax/slabs/2",
+        "/api/v1/tax/slabs/2",
         json={"rate": 0.08},
         headers=hr_headers,
     )
@@ -58,11 +58,24 @@ def test_hr_cannot_update_tax_slab_returns_403(hr_headers):
     assert "Access forbidden" in res.json()["detail"]
 
 def test_past_finalized_months_are_not_altered(admin_headers):
-    res_locked = client.post("/tax/recalculate-month/2025-04", headers=admin_headers)
+    res_locked = client.post("/api/v1/tax/recalculate-month/2025-04", headers=admin_headers)
     assert res_locked.status_code == 400
     assert "Past months are immutable" in res_locked.json()["detail"]
 
-def test_admin_can_update_slab_rerun_month_and_restore(admin_headers):
+@pytest.fixture
+def open_june_2025_payroll_month():
+    # Other suites (e.g. the 18-month bulk job) may leave June APPROVED, and approved months cannot be redrafted.
+    with DatabaseSessionFactory() as session:
+        session.query(PayrollItem).filter(PayrollItem.run_id == "PR-2025-06").delete()
+        session.query(PayrollRun).filter(PayrollRun.run_id == "PR-2025-06").delete()
+        session.commit()
+    yield
+    with DatabaseSessionFactory() as session:
+        session.query(PayrollItem).filter(PayrollItem.run_id == "PR-2025-06").delete()
+        session.query(PayrollRun).filter(PayrollRun.run_id == "PR-2025-06").delete()
+        session.commit()
+
+def test_admin_can_update_slab_rerun_month_and_restore(admin_headers, open_june_2025_payroll_month):
     session = DatabaseSessionFactory()
     try:
         slab_2 = session.query(TaxSlab).filter(TaxSlab.id == 2).first()
@@ -74,13 +87,13 @@ def test_admin_can_update_slab_rerun_month_and_restore(admin_headers):
         session.close()
 
     try:
-        res_draft = client.post("/payroll-runs/2025-06/draft", headers=admin_headers)
+        res_draft = client.post("/api/v1/payroll-runs/2025-06/draft", headers=admin_headers)
         assert res_draft.status_code in [200, 201]
 
-        res_proc = client.post("/payroll-runs/2025-06/process", headers=admin_headers)
+        res_proc = client.post("/api/v1/payroll-runs/2025-06/process", headers=admin_headers)
         assert res_proc.status_code == 200
 
-        res_recalc_base = client.post("/tax/recalculate-month/2025-06", headers=admin_headers)
+        res_recalc_base = client.post("/api/v1/tax/recalculate-month/2025-06", headers=admin_headers)
         assert res_recalc_base.status_code == 200
 
         session = DatabaseSessionFactory()
@@ -97,14 +110,14 @@ def test_admin_can_update_slab_rerun_month_and_restore(admin_headers):
             session.close()
 
         res_update = client.put(
-            "/tax/slabs/2",
+            "/api/v1/tax/slabs/2",
             json={"rate": 0.1000},
             headers=admin_headers,
         )
         assert res_update.status_code == 200
         assert float(res_update.json()["rate"]) == 0.1000
 
-        res_recalc_mod = client.post("/tax/recalculate-month/2025-06", headers=admin_headers)
+        res_recalc_mod = client.post("/api/v1/tax/recalculate-month/2025-06", headers=admin_headers)
         assert res_recalc_mod.status_code == 200
 
         session = DatabaseSessionFactory()
@@ -121,14 +134,14 @@ def test_admin_can_update_slab_rerun_month_and_restore(admin_headers):
             session.close()
 
         res_restore = client.put(
-            "/tax/slabs/2",
+            "/api/v1/tax/slabs/2",
             json={"rate": original_rate},
             headers=admin_headers,
         )
         assert res_restore.status_code == 200
         assert float(res_restore.json()["rate"]) == original_rate
 
-        res_recalc_back = client.post("/tax/recalculate-month/2025-06", headers=admin_headers)
+        res_recalc_back = client.post("/api/v1/tax/recalculate-month/2025-06", headers=admin_headers)
         assert res_recalc_back.status_code == 200
 
         session = DatabaseSessionFactory()

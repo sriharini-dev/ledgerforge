@@ -12,7 +12,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from app.database import DatabaseSessionFactory
 from app.models.invoice import Client, Invoice, InvoiceItem, InvoicePayment
 
-CANONICAL_DATA_DIRECTORY = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+CANONICAL_DATA_DIRECTORY = PROJECT_ROOT / "data" / "csv"
 
 
 def load_invoicing_datasets(database_session: Session, source_directory_path: Path = CANONICAL_DATA_DIRECTORY) -> None:

@@ -22,7 +22,7 @@ from app.services.payroll_engine import (
     VariablePayInput,
 )
 
-DATA_CSV_DIR = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+DATA_CSV_DIR = PROJECT_ROOT / "data" / "csv"
 OUTPUT_DIR = PROJECT_ROOT / "data" / "output"
 OUTPUT_FILE = OUTPUT_DIR / "my_payroll.csv"
 

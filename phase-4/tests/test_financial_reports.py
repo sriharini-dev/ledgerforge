@@ -13,7 +13,7 @@ OFFICIAL_PROFIT = Decimal("224683587.58")
 
 
 def get_auth_token(email: str, password: str) -> str:
-    response = client.post("/auth/login", json={"email": email, "password": password})
+    response = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert response.status_code == 200, f"Login failed for {email}: {response.text}"
     return response.json()["access_token"]
 
@@ -31,7 +31,7 @@ def employee_headers():
 
 
 def test_trial_balance_api_and_balance(admin_headers):
-    response = client.get("/reports/trial-balance", headers=admin_headers)
+    response = client.get("/api/v1/reports/trial-balance", headers=admin_headers)
     assert response.status_code == 200, response.text
     data = response.json()
 
@@ -47,7 +47,7 @@ def test_trial_balance_api_and_balance(admin_headers):
 
 
 def test_profit_and_loss_api_totals_equal_official(admin_headers):
-    response = client.get("/reports/profit-and-loss", headers=admin_headers)
+    response = client.get("/api/v1/reports/profit-and-loss", headers=admin_headers)
     assert response.status_code == 200, response.text
     data = response.json()
 
@@ -62,7 +62,7 @@ def test_profit_and_loss_api_totals_equal_official(admin_headers):
 
 
 def test_balance_sheet_api_and_master_equation(admin_headers):
-    response = client.get("/reports/balance-sheet", headers=admin_headers)
+    response = client.get("/api/v1/reports/balance-sheet", headers=admin_headers)
     assert response.status_code == 200, response.text
     data = response.json()
 
@@ -79,6 +79,6 @@ def test_balance_sheet_api_and_master_equation(admin_headers):
 
 
 def test_financial_reports_rbac_employee_forbidden(employee_headers):
-    for endpoint in ["/reports/trial-balance", "/reports/profit-and-loss", "/reports/balance-sheet"]:
+    for endpoint in ["/api/v1/reports/trial-balance", "/api/v1/reports/profit-and-loss", "/api/v1/reports/balance-sheet"]:
         response = client.get(endpoint, headers=employee_headers)
         assert response.status_code == 403, f"Expected 403 Forbidden for {endpoint}, got {response.status_code}"

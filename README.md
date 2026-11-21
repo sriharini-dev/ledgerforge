@@ -308,11 +308,23 @@ flowchart TD
 
 ## 🧪 Running Tests & Verification
 
-The test suite validates data integrity, streaming performance, and RBAC security:
+The test suite validates data integrity, streaming performance, and RBAC security.
+
+The tests read and write a real database, so prepare one first (once, from `phase-4/`):
 
 ```bash
-# Run all tests
-pytest phase-4/tests -v
+cd phase-4
+alembic upgrade head                          # create all tables
+python scripts/seed.py                        # employees, salaries, attendance, leave, clients, invoices
+python scripts/seed_users.py                  # demo logins (Admin, HR, Employee)
+python scripts/seed_tax_rules.py              # tax slabs and statutory rates
+python scripts/load_expense_data.py           # vendors and expense bills
+python scripts/process_all_18_months_payroll.py   # 18 approved payroll runs (7,340 payroll items)
+```
+
+```bash
+# Run all tests (from phase-4/) — expected: 207 passed
+python -m pytest tests -q
 
 # Run export streaming and official payroll row equality verification
 pytest phase-4/tests/test_exports_phase1.py phase-4/tests/test_incremental_and_verification.py -v

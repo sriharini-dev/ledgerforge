@@ -16,7 +16,7 @@ service = PayslipService()
 out_dir = Path("data/output/payslips")
 out_dir.mkdir(parents=True, exist_ok=True)
 
-pay_df = pd.read_csv(Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv\payroll_items.csv"))
+pay_df = pd.read_csv(PROJECT_ROOT / "data" / "csv" / "payroll_items.csv")
 
 test_targets = [
     ("EMP-0002", "PR-2025-04", "Executive High Earner with Bonus"),

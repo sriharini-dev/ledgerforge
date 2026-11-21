@@ -13,7 +13,7 @@ from app.models.payroll_run import PayrollRun, PayrollItem
 from app.services.payroll_run_service import PayrollRunService
 from app.services.ledger_service import DoubleEntryLedgerService
 
-CANONICAL_DIR = Path(r"D:\growmar\Python Developer-20261020T070723Z-1-001\Python Developer\03_Data\csv")
+CANONICAL_DIR = PROJECT_ROOT / "data" / "csv"
 EXPORT_DIR = PROJECT_ROOT / "data" / "exports"
 
 

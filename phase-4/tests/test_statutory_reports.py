@@ -11,7 +11,7 @@ from app.services.statutory_report_service import StatutoryReportService
 client = TestClient(app)
 
 def get_token(email: str, password: str) -> str:
-    res = client.post("/auth/login", json={"email": email, "password": password})
+    res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert res.status_code == 200, f"Login failed for {email}: {res.text}"
     return res.json()["access_token"]
 
@@ -89,7 +89,7 @@ def test_statutory_summary_report(db_session):
 
 def test_statutory_report_api_endpoints(admin_headers):
     for rep in ["pf", "esi", "tds", "summary"]:
-        res = client.get(f"/reports/statutory/{rep}?payroll_month=2025-04", headers=admin_headers)
+        res = client.get(f"/api/v1/reports/statutory/{rep}?payroll_month=2025-04", headers=admin_headers)
         assert res.status_code == 200, f"Failed for {rep}: {res.text}"
         data = res.json()
         assert "payroll_month" in data
@@ -97,10 +97,10 @@ def test_statutory_report_api_endpoints(admin_headers):
 
 def test_employee_cannot_access_statutory_reports(employee_headers):
     for rep in ["pf", "esi", "tds", "summary"]:
-        res = client.get(f"/reports/statutory/{rep}?payroll_month=2025-04", headers=employee_headers)
+        res = client.get(f"/api/v1/reports/statutory/{rep}?payroll_month=2025-04", headers=employee_headers)
         assert res.status_code == 403
         assert "Access forbidden" in res.json()["detail"]
 
 def test_nonexistent_payroll_month_returns_404(admin_headers):
-    res = client.get("/reports/statutory/pf?payroll_month=2099-12", headers=admin_headers)
+    res = client.get("/api/v1/reports/statutory/pf?payroll_month=2099-12", headers=admin_headers)
     assert res.status_code == 404
